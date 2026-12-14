@@ -2,9 +2,9 @@ using GameShelf.Server.Data;
 using GameShelf.Server.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace GameShelf.Server.Tests;
+namespace GameShelf.Server.Tests.Infrastructure;
 
-public class GameShelfDbContextTests
+public class DatabaseModelTests
 {
     // Het model bouwen en valideren maakt geen verbinding met de database
     private static GameShelfDbContext CreateContext() =>

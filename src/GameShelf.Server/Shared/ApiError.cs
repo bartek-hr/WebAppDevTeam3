@@ -1,4 +1,4 @@
-namespace GameShelf.Server;
+namespace GameShelf.Server.Shared;
 
 // Elke fout van de API heeft deze vorm: { "message": "..." }. De frontend toont message aan het lid.
 // Gebruik in een controller bijv. NotFound(new ApiError("Deze game bestaat niet."))
