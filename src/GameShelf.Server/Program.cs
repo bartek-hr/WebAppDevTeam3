@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json.Serialization;
 using GameShelf.Server;
 using GameShelf.Server.Auth;
 using GameShelf.Server.Data;
+using GameShelf.Server.Features.Collection;
 using GameShelf.Server.Models;
 using GameShelf.Server.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -18,15 +20,19 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 // Ongeldige invoer: 400 met de eerste validatiemelding, in dezelfde vorm als alle andere fouten
-builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
-    options.InvalidModelStateResponseFactory = context =>
-    {
-        var message = context.ModelState.Values
-            .SelectMany(entry => entry.Errors)
-            .Select(error => error.ErrorMessage)
-            .FirstOrDefault(text => !string.IsNullOrEmpty(text));
-        return new BadRequestObjectResult(message is null ? ApiError.ForStatus(400) : new ApiError(message));
-    });
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var message = context.ModelState.Values
+                .SelectMany(entry => entry.Errors)
+                .Select(error => error.ErrorMessage)
+                .FirstOrDefault(text => !string.IsNullOrEmpty(text));
+            return new BadRequestObjectResult(message is null ? ApiError.ForStatus(400) : new ApiError(message));
+        });
+builder.Services.AddScoped<ICollectionService, CollectionService>();
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
 
