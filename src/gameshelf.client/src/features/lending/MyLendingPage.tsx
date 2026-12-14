@@ -1,11 +1,11 @@
 import { useRef } from 'react'
-import './lending.css'
+import './LendingPages.css'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import CommitteeLoansTab from './CommitteeLoansTab'
-import LoansTab from './LoansTab'
-import MyBoxesTab from './MyBoxesTab'
-import MyRequestsTab from './MyRequestsTab'
+import CommitteeLoansTab from './tabs/CommitteeLoansTab'
+import LoansTab from './tabs/LoansTab'
+import MyBoxesTab from './tabs/MyBoxesTab'
+import MyRequestsTab from './tabs/MyRequestsTab'
 
 const tabs = ['boxes', 'requests', 'loans']
 const labels: Record<string, string> = {
