@@ -40,10 +40,9 @@ test('toont eigen biedingen met richting, status, geldigheid en passende acties'
   expect(within(sent).getByText('Geannuleerd')).toBeInTheDocument()
   expect(within(sent).getAllByText('Je biedt aan')).toHaveLength(3)
   expect(within(received).getAllByText('Je ontvangt')).toHaveLength(3)
-  expect(within(sent).getAllByRole('link', { name: 'Wingspan' })[0]).toHaveAttribute(
-    'href',
-    '/catalogue/9',
-  )
+  // Games en leden zijn knoppen die een snel detailvenster openen, geen directe links
+  expect(within(sent).getAllByRole('button', { name: 'Wingspan' }).length).toBeGreaterThan(0)
+  expect(within(sent).queryByRole('link', { name: 'Wingspan' })).not.toBeInTheDocument()
   expect(screen.getAllByRole('article')).toHaveLength(6)
 
   // Geldig ontvangen open bod: accepteren en afwijzen beschikbaar
@@ -68,7 +67,9 @@ test('toont eigen biedingen met richting, status, geldigheid en passende acties'
 
   // Verstuurd open bod: annuleren beschikbaar; gesloten verstuurde biedingen: geen knoppen
   expect(within(sent).getAllByRole('button', { name: 'Annuleren' })).toHaveLength(1)
-  expect(within(sent).queryByRole('button', { name: /Accepteren|Afwijzen/ })).not.toBeInTheDocument()
+  expect(
+    within(sent).queryByRole('button', { name: /Accepteren|Afwijzen/ }),
+  ).not.toBeInTheDocument()
 })
 
 test('accepteren vervult het verlanglijstitem en ververst offers-, wishlist- en preview-queries', async () => {
@@ -110,7 +111,9 @@ test('accepteren vervult het verlanglijstitem en ververst offers-, wishlist- en 
     expect(within(validReceived).getByText('Geaccepteerd')).toBeInTheDocument()
   })
   expect(within(validReceived).getByText('Vervuld')).toBeInTheDocument()
-  expect(within(validReceived).queryByRole('button', { name: 'Accepteren' })).not.toBeInTheDocument()
+  expect(
+    within(validReceived).queryByRole('button', { name: 'Accepteren' }),
+  ).not.toBeInTheDocument()
   expect(within(validReceived).queryByRole('button', { name: 'Afwijzen' })).not.toBeInTheDocument()
 
   // Doel-verlanglijstitem is vervuld in de gedeelde store én de queries zijn ververst
@@ -195,7 +198,9 @@ test('afwijzen zet een ontvangen open bod op Afgewezen zonder het verlanglijstit
   await waitFor(() => {
     expect(within(validReceived).getByText('Afgewezen')).toBeInTheDocument()
   })
-  expect(within(validReceived).queryByRole('button', { name: 'Accepteren' })).not.toBeInTheDocument()
+  expect(
+    within(validReceived).queryByRole('button', { name: 'Accepteren' }),
+  ).not.toBeInTheDocument()
   expect(within(validReceived).queryByRole('button', { name: 'Afwijzen' })).not.toBeInTheDocument()
   expect(wishlistItems.find((item) => item.id === 1)?.isFulfilled).toBe(false)
 })
@@ -238,7 +243,9 @@ test('schakelt knoppen uit tijdens een actie en toont een foutmelding als de act
   await user.click(acceptButton)
 
   await waitFor(() => {
-    expect(within(validReceived).getByRole('button', { name: 'Bezig met accepteren…' })).toBeDisabled()
+    expect(
+      within(validReceived).getByRole('button', { name: 'Bezig met accepteren…' }),
+    ).toBeDisabled()
     expect(rejectButton).toBeDisabled()
   })
 
@@ -270,4 +277,37 @@ test('herstelt van een mislukte aanvraag met opnieuw proberen', async () => {
   server.resetHandlers()
   await userEvent.setup().click(screen.getByRole('button', { name: 'Opnieuw proberen' }))
   expect(await screen.findByRole('region', { name: 'Ontvangen biedingen (3)' })).toBeInTheDocument()
+})
+
+test('een game opent een snel detailvenster met een link naar de catalogus', async () => {
+  const user = userEvent.setup()
+  renderPage()
+
+  const sent = await screen.findByRole('region', { name: 'Verstuurde biedingen (3)' })
+  await user.click(within(sent).getAllByRole('button', { name: 'Wingspan' })[0])
+
+  const dialog = await screen.findByRole('dialog', { name: 'Wingspan' })
+  expect(within(dialog).getByText('Stonemaier Games, 2019')).toBeInTheDocument()
+  expect(within(dialog).getByRole('link', { name: 'Naar catalogus' })).toHaveAttribute(
+    'href',
+    '/catalogue/9',
+  )
+
+  await user.click(within(dialog).getByRole('button', { name: 'Sluiten' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
+
+test('een lid opent een snel detailvenster met openbare planken en een link naar het profiel', async () => {
+  const user = userEvent.setup()
+  renderPage()
+
+  const received = await screen.findByRole('region', { name: 'Ontvangen biedingen (3)' })
+  await user.click(within(received).getByRole('button', { name: 'daan' }))
+
+  const dialog = await screen.findByRole('dialog', { name: 'daan' })
+  expect(within(dialog).getByRole('link', { name: 'Naar profiel' })).toHaveAttribute(
+    'href',
+    expect.stringMatching(/^\/members\//),
+  )
+  await waitFor(() => expect(within(dialog).queryByText('Planken laden…')).not.toBeInTheDocument())
 })

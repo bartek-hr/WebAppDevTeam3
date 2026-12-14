@@ -1,12 +1,15 @@
 import { format, parseISO } from 'date-fns'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { getErrorMessage } from '../../api/errors'
 import Alert from '../../components/ui/Alert'
+import IconButton from '../../components/ui/IconButton'
 import { CheckIcon, XIcon } from '../../components/ui/Icons'
 import PageSpinner from '../../components/ui/PageSpinner'
-import type { Game, OfferStatus } from '../../types'
+import type { Game, Member, OfferStatus } from '../../types'
 import { formatEdition } from '../../utils/format'
 import { useAuth } from '../auth/useAuth'
+import GameQuickViewModal from '../catalogue/GameQuickViewModal'
+import MemberQuickViewModal from '../members/MemberQuickViewModal'
 import {
   useAcceptOffer,
   useCancelOffer,
@@ -45,34 +48,50 @@ function validityOf(offer: OfferOverview) {
     : { state: 'expired', label: 'Verlopen' }
 }
 
+type QuickView = { kind: 'game'; game: Game } | { kind: 'member'; member: Member }
+
+interface QuickViewHandlers {
+  onShowGame: (game: Game) => void
+  onShowMember: (member: Member) => void
+}
+
 function TradeSide({
   label,
   game,
   incoming,
   fulfilled = false,
+  onShowGame,
 }: {
   label: string
   game: Game
   incoming: boolean
   fulfilled?: boolean
+  onShowGame: (game: Game) => void
 }) {
   return (
     <div className={`my-offers__side my-offers__side--${incoming ? 'in' : 'out'}`}>
-      <dt>{label}</dt>
+      <dt className="visually-hidden">{label}</dt>
       <dd>
-        <span className="my-offers__game-line">
-          <Link to={`/catalogue/${game.id}`} className="my-offers__game">
-            {game.title}
-          </Link>
-          {fulfilled && <span className="badge badge--success">Vervuld</span>}
-        </span>
-        <span className="my-offers__edition">{formatEdition(game)}</span>
+        <button
+          type="button"
+          className="btn btn--link my-offers__game"
+          title={formatEdition(game)}
+          onClick={() => onShowGame(game)}
+        >
+          {game.title}
+        </button>
+        {fulfilled && <span className="badge badge--success">Vervuld</span>}
       </dd>
     </div>
   )
 }
 
-function OfferRow({ offer, direction }: { offer: OfferOverview; direction: Direction }) {
+function OfferRow({
+  offer,
+  direction,
+  onShowGame,
+  onShowMember,
+}: { offer: OfferOverview; direction: Direction } & QuickViewHandlers) {
   const received = direction === 'received'
   const status = statuses[offer.status]
   const counterparty = received ? offer.offeredBy : offer.owner
@@ -95,8 +114,14 @@ function OfferRow({ offer, direction }: { offer: OfferOverview; direction: Direc
     <article className="my-offers__offer">
       <header className="my-offers__party">
         <h3 className="my-offers__party-name">
-          {received ? 'Bod van ' : 'Bod aan '}
-          <Link to={`/members/${counterparty.id}`}>{counterparty.userName}</Link>
+          <span className="visually-hidden">{received ? 'Bod van ' : 'Bod aan '}</span>
+          <button
+            type="button"
+            className="btn btn--link"
+            onClick={() => onShowMember(counterparty)}
+          >
+            {counterparty.userName}
+          </button>
         </h3>
         <span className={`badge badge--${status.variant}`}>{status.label}</span>
       </header>
@@ -108,93 +133,96 @@ function OfferRow({ offer, direction }: { offer: OfferOverview; direction: Direc
           game={offer.wishlistItem.game}
           incoming={received}
           fulfilled={offer.wishlistItem.isFulfilled}
+          onShowGame={onShowGame}
         />
         <TradeSide
           label={received ? 'Je geeft terug' : 'Je vraagt terug'}
           game={offer.askedGame}
           incoming={!received}
+          onShowGame={onShowGame}
         />
       </dl>
 
       <div className="my-offers__terms">
-        <div className="my-offers__validity">
-          <span className={`my-offers__state my-offers__state--${validity.state}`}>
-            {validity.label}
-          </span>
-          <span className="my-offers__until">
+        {offer.status === 'Open' ? (
+          <>
+            <span className={`my-offers__state my-offers__state--${validity.state}`}>
+              {validity.label}
+            </span>{' '}
             t/m{' '}
             <time dateTime={format(validUntil, 'yyyy-MM-dd')}>
               {format(validUntil, 'dd-MM-yyyy')}
             </time>
-          </span>
-        </div>
-        <div className="my-offers__sent-on">
-          Verstuurd{' '}
-          <time dateTime={offer.createdOn}>{format(parseISO(offer.createdOn), 'dd-MM-yyyy')}</time>
-        </div>
+          </>
+        ) : (
+          <>
+            Verstuurd{' '}
+            <time dateTime={offer.createdOn}>
+              {format(parseISO(offer.createdOn), 'dd-MM-yyyy')}
+            </time>
+          </>
+        )}
       </div>
 
-      {(offer.status === 'Open' || actionError) && (
-        <div className="my-offers__actions">
-          {offer.status === 'Open' &&
-            (received ? (
-              <div className="my-offers__action-row">
-                <button
-                  type="button"
-                  className="btn btn--success btn--sm"
-                  disabled={isBusy || acceptBlockReason !== null}
-                  aria-describedby={acceptBlockReason ? acceptHintId : undefined}
-                  onClick={() => {
-                    reject.reset()
-                    accept.mutate(offer.id)
-                  }}
-                >
-                  <CheckIcon />
-                  {accept.isPending ? 'Bezig met accepteren…' : 'Accepteren'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--outline-danger btn--sm"
-                  disabled={isBusy}
-                  onClick={() => {
-                    accept.reset()
-                    reject.mutate(offer.id)
-                  }}
-                >
-                  <XIcon />
-                  {reject.isPending ? 'Bezig met afwijzen…' : 'Afwijzen'}
-                </button>
-                {acceptBlockReason && (
-                  <span id={acceptHintId} className="my-offers__action-hint">
-                    {acceptBlockReason}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="my-offers__action-row">
-                <button
-                  type="button"
-                  className="btn btn--outline-secondary btn--sm"
-                  disabled={isBusy}
-                  onClick={() => cancel.mutate(offer.id)}
-                >
-                  <XIcon />
-                  {cancel.isPending ? 'Bezig met annuleren…' : 'Annuleren'}
-                </button>
-              </div>
-            ))}
-          {actionError && (
-            <Alert variant="danger" className="my-offers__error">
-              {getErrorMessage(actionError)}
-            </Alert>
-          )}
-        </div>
+      <div className="my-offers__actions">
+        {offer.status === 'Open' &&
+          (received ? (
+            <>
+              <IconButton
+                icon={<CheckIcon />}
+                tooltip={acceptBlockReason ?? 'Accepteren'}
+                label={accept.isPending ? 'Bezig met accepteren…' : 'Accepteren'}
+                variant="outline-success"
+                disabled={isBusy || acceptBlockReason !== null}
+                aria-describedby={acceptBlockReason ? acceptHintId : undefined}
+                onClick={() => {
+                  reject.reset()
+                  accept.mutate(offer.id)
+                }}
+              />
+              <IconButton
+                icon={<XIcon />}
+                tooltip="Afwijzen"
+                label={reject.isPending ? 'Bezig met afwijzen…' : 'Afwijzen'}
+                variant="outline-danger"
+                disabled={isBusy}
+                onClick={() => {
+                  accept.reset()
+                  reject.mutate(offer.id)
+                }}
+              />
+              {acceptBlockReason && (
+                <span id={acceptHintId} className="visually-hidden">
+                  {acceptBlockReason}
+                </span>
+              )}
+            </>
+          ) : (
+            <IconButton
+              icon={<XIcon />}
+              tooltip="Annuleren"
+              label={cancel.isPending ? 'Bezig met annuleren…' : 'Annuleren'}
+              variant="outline-secondary"
+              disabled={isBusy}
+              onClick={() => cancel.mutate(offer.id)}
+            />
+          ))}
+      </div>
+
+      {actionError && (
+        <Alert variant="danger" className="my-offers__error">
+          {getErrorMessage(actionError)}
+        </Alert>
       )}
     </article>
   )
 }
 
-function OfferSection({ offers, direction }: { offers: OfferOverview[]; direction: Direction }) {
+function OfferSection({
+  offers,
+  direction,
+  ...handlers
+}: { offers: OfferOverview[]; direction: Direction } & QuickViewHandlers) {
   const section = sections[direction]
   const headingId = `${direction}-heading`
 
@@ -211,7 +239,7 @@ function OfferSection({ offers, direction }: { offers: OfferOverview[]; directio
         <ul className="my-offers__ledger">
           {offers.map((offer) => (
             <li key={offer.id}>
-              <OfferRow offer={offer} direction={direction} />
+              <OfferRow offer={offer} direction={direction} {...handlers} />
             </li>
           ))}
         </ul>
@@ -223,6 +251,11 @@ function OfferSection({ offers, direction }: { offers: OfferOverview[]; directio
 export default function MyOffersPage() {
   const { member } = useAuth()
   const { data: offers = [], isPending, isError, error, refetch } = useOffers(member?.id)
+  const [quickView, setQuickView] = useState<QuickView | null>(null)
+  const handlers: QuickViewHandlers = {
+    onShowGame: (game) => setQuickView({ kind: 'game', game }),
+    onShowMember: (member) => setQuickView({ kind: 'member', member }),
+  }
 
   return (
     <div className="my-offers">
@@ -247,12 +280,20 @@ export default function MyOffersPage() {
           <OfferSection
             offers={offers.filter((offer) => offer.wishlistItem.ownerId === member?.id)}
             direction="received"
+            {...handlers}
           />
           <OfferSection
             offers={offers.filter((offer) => offer.offeredById === member?.id)}
             direction="sent"
+            {...handlers}
           />
         </>
+      )}
+      {quickView?.kind === 'game' && (
+        <GameQuickViewModal game={quickView.game} onClose={() => setQuickView(null)} />
+      )}
+      {quickView?.kind === 'member' && (
+        <MemberQuickViewModal member={quickView.member} onClose={() => setQuickView(null)} />
       )}
     </div>
   )
