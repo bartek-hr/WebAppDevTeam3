@@ -44,6 +44,40 @@ public static class DevSeeder
         NewGame("Dominion", "Rio Grande Games", 2008, "Kaartspel", 2, 4, 30),
     ];
 
+    // Eigenaar, game (titel en uitgever), status, keer gespeeld, beoordeling en notitie.
+    // daan zit met drie campagnes op het maximum van de club, noor heeft er één.
+    private static readonly (string Owner, string Title, string Publisher, RecordStatus Status, int Plays, int? Rating, string? Note)[] Records =
+    [
+        ("sanne", "Catan", "999 Games", RecordStatus.Played, 23, 4, "Uitbreiding 5-6 spelers zit in de doos."),
+        ("sanne", "Wingspan", "Stonemaier Games", RecordStatus.Played, 8, 5, null),
+        ("sanne", "Dixit", "Libellud", RecordStatus.Played, 11, 4, "Twee konijnen-pionnen kwijt, vervangen door knopen."),
+        ("sanne", "Twilight Imperium (4e editie)", "Fantasy Flight Games", RecordStatus.NotPlayed, 0, null, "Nog op zoek naar een vrije zaterdag."),
+        ("daan", "Gloomhaven", "Cephalofair Games", RecordStatus.InProgress, 14, null, "Campagne met de dinsdaggroep, scenario 21."),
+        ("daan", "Pandemic Legacy: Season 1", "Z-Man Games", RecordStatus.InProgress, 7, null, "Legacy: niet zelf de doos openen!"),
+        ("daan", "Gloomhaven: Jaws of the Lion", "Cephalofair Games", RecordStatus.InProgress, 3, null, null),
+        ("daan", "Codenames", "White Goblin Games", RecordStatus.Played, 30, 5, "Huisregel: de spymaster mag één keer per potje passen."),
+        ("daan", "Patchwork", "Lookout Games", RecordStatus.Played, 6, 3, null),
+        ("daan", "Azul", "Next Move Games", RecordStatus.NotPlayed, 0, null, null),
+        ("daan", "Carcassonne", "999 Games", RecordStatus.Played, 12, 4, "Uitbreiding Kroegen & Kathedralen erbij."),
+        ("noor", "Pandemic Legacy: Season 2", "Z-Man Games", RecordStatus.InProgress, 2, null, "Pas te beginnen als season 1 uit is."),
+        ("noor", "7 Wonders Duel", "Repos Production", RecordStatus.Played, 19, 5, null),
+        ("noor", "Ticket to Ride: Europe", "Days of Wonder", RecordStatus.Played, 4, 3, "Eén trein ontbreekt (blauw)."),
+        ("noor", "Mysterium", "Libellud", RecordStatus.NotPlayed, 0, null, null),
+        ("thijs", "Catan", "Catan Studio", RecordStatus.Played, 2, 2, "Engelse editie, regelboekje zit los."),
+        ("thijs", "Codenames", "Czech Games Edition", RecordStatus.NotPlayed, 0, null, null),
+    ];
+
+    // Eigenaar, naam, beschrijving, openbaar of privé, en de titels uit de eigen collectie op de plank
+    private static readonly (string Owner, string Name, string Description, bool IsPublic, string[] Titles)[] Shelves =
+    [
+        ("sanne", "Favorieten", "Games die altijd op tafel mogen.", true, ["Catan", "Wingspan", "Dixit"]),
+        ("sanne", "Voor later", "Nog eens uitzoeken.", false, ["Wingspan", "Twilight Imperium (4e editie)"]),
+        ("daan", "Campagnes", "Met de dinsdaggroep.", true, ["Gloomhaven", "Pandemic Legacy: Season 1", "Gloomhaven: Jaws of the Lion"]),
+        ("daan", "Partyspellen", "Voor een gezellige clubavond.", true, ["Codenames", "Carcassonne"]),
+        ("daan", "Mijn geheime favorieten", "Alleen voor mij.", false, ["Codenames", "Patchwork"]),
+        ("noor", "Voor twee", "Een rustige avond samen.", true, ["7 Wonders Duel", "Ticket to Ride: Europe"]),
+    ];
+
     // Bij het opstarten: een onbereikbare of nog niet gemigreerde database houdt de server niet tegen
     public static async Task TrySeedAsync(IServiceProvider services, ILogger logger)
     {
@@ -74,6 +108,8 @@ public static class DevSeeder
         await AuthRoleSeeder.EnsureRolesAsync(roleManager);
         await SeedMembersAsync(userManager);
         await SeedGamesAsync(db);
+        await SeedCollectionsAsync(db);
+        await SeedShelvesAsync(db);
     }
 
     private static async Task SeedMembersAsync(UserManager<Member> userManager)
@@ -108,6 +144,68 @@ public static class DevSeeder
             .Select(g => NewGame(g.Title, g.Publisher, g.ReleaseYear, g.Category, g.MinPlayers, g.MaxPlayers, g.PlayingTimeMinutes)));
         await db.SaveChangesAsync();
     }
+
+    // Eén record per lid per game: bestaat het al, dan blijft het zoals het is
+    private static async Task SeedCollectionsAsync(GameShelfDbContext db)
+    {
+        var memberIds = await MemberIdsAsync(db);
+        var games = (await db.Games.ToListAsync())
+            .GroupBy(g => (g.Title, g.Publisher))
+            .ToDictionary(group => group.Key, group => group.First());
+        var existing = (await db.CollectionRecords.Select(r => new { r.OwnerId, r.GameId }).ToListAsync())
+            .Select(r => (r.OwnerId, r.GameId))
+            .ToHashSet();
+
+        foreach (var record in Records)
+        {
+            var ownerId = memberIds[record.Owner];
+            var game = games[(record.Title, record.Publisher)];
+            if (existing.Contains((ownerId, game.Id)))
+                continue;
+
+            db.CollectionRecords.Add(new CollectionRecord
+            {
+                OwnerId = ownerId,
+                Game = game,
+                Status = record.Status,
+                Plays = record.Plays,
+                Rating = record.Rating,
+                Note = record.Note,
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
+    // Een plank die al bestaat (zelfde eigenaar en naam) blijft zoals het lid hem heeft ingedeeld
+    private static async Task SeedShelvesAsync(GameShelfDbContext db)
+    {
+        var memberIds = await MemberIdsAsync(db);
+        var existing = (await db.Shelves.Select(s => new { s.OwnerId, s.Name }).ToListAsync())
+            .Select(s => (s.OwnerId, s.Name))
+            .ToHashSet();
+
+        foreach (var shelf in Shelves)
+        {
+            var ownerId = memberIds[shelf.Owner];
+            if (existing.Contains((ownerId, shelf.Name)))
+                continue;
+
+            db.Shelves.Add(new Shelf
+            {
+                OwnerId = ownerId,
+                Name = shelf.Name,
+                Description = shelf.Description,
+                IsPublic = shelf.IsPublic,
+                Records = await db.CollectionRecords
+                    .Where(r => r.OwnerId == ownerId && shelf.Titles.Contains(r.Game.Title))
+                    .ToListAsync(),
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private static Task<Dictionary<string, string>> MemberIdsAsync(GameShelfDbContext db) =>
+        db.Users.Where(u => u.UserName != null).ToDictionaryAsync(u => u.UserName!, u => u.Id);
 
     private static Game NewGame(
         string title, string publisher, int releaseYear, string category,

@@ -46,10 +46,34 @@ public class DevSeederTests
         await db.SaveChangesAsync();
         var members = await db.Users.CountAsync();
         var games = await db.Games.CountAsync();
+        var records = await db.CollectionRecords.CountAsync();
+        var shelves = await db.Shelves.CountAsync();
 
         await SeedAsync(scope.ServiceProvider);
 
         Assert.Equal(members, await db.Users.CountAsync());
         Assert.Equal(games, await db.Games.CountAsync());
+        Assert.Equal(records, await db.CollectionRecords.CountAsync());
+        Assert.Equal(shelves, await db.Shelves.CountAsync());
+    }
+
+    [Fact]
+    public async Task Seeds_collections_with_three_campaigns_and_public_and_private_shelves()
+    {
+        using var factory = new AuthTestFactory();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
+
+        await SeedAsync(scope.ServiceProvider);
+
+        var daan = await db.Users.SingleAsync(u => u.UserName == "daan");
+        Assert.Equal(3, await db.CollectionRecords.CountAsync(
+            r => r.OwnerId == daan.Id && r.Status == RecordStatus.InProgress));
+
+        var shelves = await db.Shelves.Include(s => s.Records).Where(s => s.OwnerId == daan.Id).ToListAsync();
+        Assert.Contains(shelves, s => s.IsPublic);
+        Assert.Contains(shelves, s => !s.IsPublic);
+        Assert.Equal(3, shelves.Single(s => s.Name == "Campagnes").Records.Count);
+        Assert.All(shelves.SelectMany(s => s.Records), r => Assert.Equal(daan.Id, r.OwnerId));
     }
 }
