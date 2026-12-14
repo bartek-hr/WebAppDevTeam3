@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { WishlistItem } from '../../types'
 
-export function useWishlistsPreview() {
+export function useWishlists() {
   return useQuery({
-    queryKey: ['wishlists-preview'],
-    queryFn: async () => (await api.get<WishlistItem[]>('/wishlists-preview')).data,
+    queryKey: ['wishlist'],
+    queryFn: async () => (await api.get<WishlistItem[]>('/wishlist')).data,
   })
 }

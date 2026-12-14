@@ -3,6 +3,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw'
 import type { Offer } from '../../types'
 import { getCurrentMember, members } from '../auth/mocks'
 import { games } from '../catalogue/mocks'
+import { wishlistItems } from '../wishlist/mocks'
 import { offerWishlistFixtures } from './mockWishlistFixtures'
 import { isOfferValid, offerSchema } from './tradingRules'
 
@@ -106,6 +107,23 @@ export const tradingHandlers: HttpHandler[] = [
     if (!me) {
       return HttpResponse.json({ message: 'Log in om een bod te doen.' }, { status: 401 })
     }
+    const wishlistItemId = Number(params.id)
+    const wishlistItem = wishlistItems.find((item) => item.id === wishlistItemId)
+    if (!wishlistItem) {
+      return HttpResponse.json({ message: 'Dit verlanglijst-item bestaat niet.' }, { status: 404 })
+    }
+    if (wishlistItem.ownerId === me.id) {
+      return HttpResponse.json(
+        { message: 'Je kunt geen bod doen op je eigen verlanglijst-item.' },
+        { status: 400 },
+      )
+    }
+    if (wishlistItem.isFulfilled) {
+      return HttpResponse.json(
+        { message: 'Dit verlanglijst-item is al vervuld en neemt geen biedingen meer aan.' },
+        { status: 400 },
+      )
+    }
     const parsed = offerSchema.safeParse(await request.json())
     if (!parsed.success) {
       return HttpResponse.json({ message: parsed.error.issues[0].message }, { status: 400 })
@@ -117,11 +135,10 @@ export const tradingHandlers: HttpHandler[] = [
         { status: 404 },
       )
     }
-    // Controles op het item (bestaat, eigen item, vervuld) volgen met de verlanglijst-mocks
     // Of de bieder de game bezit controleren we bewust niet: de club werkt op vertrouwen
     const created: OfferRecord = {
       id: Math.max(0, ...offers.map((offer) => offer.id)) + 1,
-      wishlistItemId: Number(params.id),
+      wishlistItemId,
       offeredById: me.id,
       askedGame,
       createdOn: format(new Date(), 'yyyy-MM-dd'),
