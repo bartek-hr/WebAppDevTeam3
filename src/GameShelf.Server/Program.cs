@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using GameShelf.Server;
 using GameShelf.Server.Auth;
+using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Data;
 using GameShelf.Server.Models;
 using GameShelf.Server.Services;
@@ -113,6 +114,7 @@ builder.Services.AddAuthorizationBuilder()
 
 builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IWishlistService, WishlistService>();
 
 // Alleen de origins uit Cors:AllowedOrigins mogen de API vanuit een andere origin aanroepen
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy

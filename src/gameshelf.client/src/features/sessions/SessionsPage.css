@@ -1,0 +1,5 @@
+/* Een geannuleerde avond blijft leesbaar, maar valt weg naast de avonden die doorgaan */
+.sessions-page__row--cancelled > :not(:last-child) {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
