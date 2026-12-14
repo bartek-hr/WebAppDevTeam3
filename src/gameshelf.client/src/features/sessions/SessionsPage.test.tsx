@@ -18,7 +18,7 @@ test('toont komende avonden met bezetting, ook de volle en de geannuleerde', asy
   expect(within(await findRow('Spelavond')).getByText('Nog 10 plekken')).toBeInTheDocument()
 
   const full = await findRow('Pokeravond')
-  expect(within(full).getByText('10 van 10')).toBeInTheDocument()
+  expect(within(full).getByText('4 van 4')).toBeInTheDocument()
   expect(within(full).getByText('Vol')).toBeInTheDocument()
 
   const cancelled = await findRow('Campagne-avond Gloomhaven')
