@@ -80,7 +80,7 @@ export default function HomePage() {
 
   const [today] = useState(() => toDateString(new Date()))
   const upcomingSessions = (sessions.data ?? [])
-    .filter((session) => session.date >= today)
+    .filter((session) => session.date >= today && !session.isCancelled)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
 
   const userNames = new Map(members?.map((m) => [m.id, m.userName]))

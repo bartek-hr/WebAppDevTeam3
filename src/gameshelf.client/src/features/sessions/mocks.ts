@@ -1,3 +1,4 @@
+import { addDays, format } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import type { HttpHandler } from 'msw'
 
@@ -5,17 +6,24 @@ export type Session = {
   id: number
   title: string
   date: string
+  // Begintijd als 'HH:mm'; ontbreekt bij avonden uit het formulier, dat nog geen tijd vraagt
+  time?: string
   location: string
   capacity: number
   registered: number
+  isCancelled?: boolean
 }
+
+// Relatieve datums: de voorbeelden blijven "komend" op elke dag dat de demo draait
+const daysFromToday = (days: number) => format(addDays(new Date(), days), 'yyyy-MM-dd')
 
 // Shared mock data for all handlers
 export const sessions: Session[] = [
   {
     id: 1,
     title: 'Spelavond',
-    date: '2026-10-15',
+    date: daysFromToday(2),
+    time: '19:30',
     location: 'clubruimte',
     capacity: 10,
     registered: 0,
@@ -23,18 +31,42 @@ export const sessions: Session[] = [
   {
     id: 2,
     title: 'Dungeons & Dragons',
-    date: '2026-10-18',
+    date: daysFromToday(5),
+    time: '14:00',
     location: 'thuis',
     capacity: 10,
     registered: 1,
   },
+  // Een volle avond: nieuwe aanmeldingen komen op de wachtlijst
   {
     id: 3,
     title: 'Pokeravond',
-    date: '2026-10-20',
+    date: daysFromToday(7),
+    time: '20:00',
     location: 'clubruimte',
     capacity: 10,
-    registered: 9,
+    registered: 10,
+  },
+  // Geannuleerd: het bestuur kan de clubruimte die avond niet openen
+  {
+    id: 4,
+    title: 'Campagne-avond Gloomhaven',
+    date: daysFromToday(9),
+    time: '19:00',
+    location: 'clubruimte',
+    capacity: 4,
+    registered: 3,
+    isCancelled: true,
+  },
+  // Al geweest: hoort niet bij de komende avonden
+  {
+    id: 5,
+    title: 'Nieuwjaarstoernooi Catan',
+    date: daysFromToday(-3),
+    time: '19:30',
+    location: 'clubruimte',
+    capacity: 8,
+    registered: 8,
   },
 ]
 
