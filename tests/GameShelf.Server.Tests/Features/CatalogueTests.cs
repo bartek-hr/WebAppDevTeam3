@@ -128,4 +128,51 @@ public sealed class CatalogueTests : IDisposable
         Assert.Equal(["Wingspan"], await TitlesAsync(client, "category=Strategie&players=5"));
         Assert.Empty(await TitlesAsync(client, "q=bestaat-niet"));
     }
+
+    private static async Task<string?> MessageOf(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<ApiError>())?.Message;
+
+    [Fact]
+    public async Task Post_rejects_missing_fields_with_a_dutch_message()
+    {
+        using var client = await CreateMemberClientAsync();
+
+        var noTitle = await client.PostAsJsonAsync("/api/games", NewRequest(title: "   "));
+        var noBody = await client.PostAsJsonAsync("/api/games", new { title = "Catan" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, noTitle.StatusCode);
+        Assert.Equal("Vul een titel in", await MessageOf(noTitle));
+        Assert.Equal(HttpStatusCode.BadRequest, noBody.StatusCode);
+        Assert.Empty((await client.GetFromJsonAsync<List<GameDto>>("/api/games"))!);
+    }
+
+    [Fact]
+    public async Task Post_rejects_more_minimum_than_maximum_players_and_impossible_years()
+    {
+        using var client = await CreateMemberClientAsync();
+
+        var players = await client.PostAsJsonAsync("/api/games", NewRequest(minPlayers: 5, maxPlayers: 4));
+        var year = await client.PostAsJsonAsync("/api/games", NewRequest(releaseYear: DateTime.Today.Year + 2));
+
+        Assert.Equal(HttpStatusCode.BadRequest, players.StatusCode);
+        Assert.Equal("Het maximum moet minstens gelijk zijn aan het minimum", await MessageOf(players));
+        Assert.Equal(HttpStatusCode.BadRequest, year.StatusCode);
+        Assert.Equal("Vul een geldig jaartal in", await MessageOf(year));
+    }
+
+    [Fact]
+    public async Task Post_allows_another_edition_but_not_the_same_box_twice()
+    {
+        using var client = await CreateMemberClientAsync();
+        await client.PostAsJsonAsync("/api/games", NewRequest());
+
+        var sameBox = await client.PostAsJsonAsync("/api/games", NewRequest(title: " catan ", publisher: "999 GAMES"));
+        var englishEdition = await client.PostAsJsonAsync(
+            "/api/games", NewRequest(publisher: "Catan Studio", releaseYear: 2015));
+
+        Assert.Equal(HttpStatusCode.Conflict, sameBox.StatusCode);
+        Assert.Equal("Deze editie staat al in de catalogus.", await MessageOf(sameBox));
+        Assert.Equal(HttpStatusCode.Created, englishEdition.StatusCode);
+        Assert.Equal(2, (await client.GetFromJsonAsync<List<GameDto>>("/api/games?q=catan"))!.Count);
+    }
 }

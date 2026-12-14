@@ -24,6 +24,8 @@ public interface ICatalogueService
 
 public sealed class CatalogueService(GameShelfDbContext db) : ICatalogueService
 {
+    public const int MinReleaseYear = 1900;
+
     public async Task<IReadOnlyList<GameDto>> GetAllAsync(
         string? search = null,
         string? category = null,
@@ -68,15 +70,36 @@ public sealed class CatalogueService(GameShelfDbContext db) : ICatalogueService
         CreateGameRequest request,
         CancellationToken cancellationToken = default)
     {
+        // Verplichte velden en lengtes zijn al gecontroleerd via de attributen op CreateGameRequest
+        var title = request.Title!.Trim();
+        var publisher = request.Publisher!.Trim();
+        var releaseYear = request.ReleaseYear!.Value;
+
+        if (releaseYear < MinReleaseYear || releaseYear > DateTime.Today.Year + 1)
+            return ServiceResult<GameDto>.BadRequest("Vul een geldig jaartal in");
+
+        if (request.MinPlayers > request.MaxPlayers)
+            return ServiceResult<GameDto>.BadRequest("Het maximum moet minstens gelijk zijn aan het minimum");
+
+        // Dezelfde titel, uitgever en jaar is dezelfde doos. Een andere editie (andere uitgever of
+        // ander jaar) is een aparte game en mag wel.
+        var isDuplicate = await db.Games.AnyAsync(
+            game => game.Title.ToLower() == title.ToLower()
+                && game.Publisher.ToLower() == publisher.ToLower()
+                && game.ReleaseYear == releaseYear,
+            cancellationToken);
+        if (isDuplicate)
+            return ServiceResult<GameDto>.Conflict("Deze editie staat al in de catalogus.");
+
         var game = new Game
         {
-            Title = request.Title,
-            Publisher = request.Publisher,
-            ReleaseYear = request.ReleaseYear,
-            Category = request.Category,
-            MinPlayers = request.MinPlayers,
-            MaxPlayers = request.MaxPlayers,
-            PlayingTimeMinutes = request.PlayingTimeMinutes,
+            Title = title,
+            Publisher = publisher,
+            ReleaseYear = releaseYear,
+            Category = request.Category!.Trim(),
+            MinPlayers = request.MinPlayers!.Value,
+            MaxPlayers = request.MaxPlayers!.Value,
+            PlayingTimeMinutes = request.PlayingTimeMinutes!.Value,
             BoxImageUrl = request.BoxImageUrl,
         };
         db.Games.Add(game);
