@@ -93,7 +93,8 @@
 .my-offers__offer .btn--link {
   font-weight: 600;
   text-align: start;
-  text-decoration-color: transparent;
+  /* Lichte onderstreping, zodat je ook op een touchscreen ziet dat je erop kunt tikken */
+  text-decoration-color: var(--color-border-strong);
 }
 
 .my-offers__offer .btn--link:hover,
@@ -149,7 +150,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Wat je weggeeft is minder belangrijk dan wat je krijgt */
+/* Alleen wat je krijgt is blauw; het lid en wat je weggeeft zijn gewone tekst */
+.my-offers__offer .my-offers__member {
+  --btn-color: var(--color-text);
+}
+
 .my-offers__side--out .btn--link {
   --btn-color: var(--color-text);
   font-weight: 500;
@@ -187,6 +192,10 @@
   justify-content: flex-end;
   gap: var(--space-1);
   min-width: calc(2 * 1.875rem + var(--space-1));
+}
+
+.my-offers__actions > span {
+  display: inline-flex;
 }
 
 .my-offers__actions [data-tooltip]::after {

@@ -284,7 +284,8 @@ test('een game opent een snel detailvenster met een link naar de catalogus', asy
   renderPage()
 
   const sent = await screen.findByRole('region', { name: 'Verstuurde biedingen (3)' })
-  await user.click(within(sent).getAllByRole('button', { name: 'Wingspan' })[0])
+  const trigger = within(sent).getAllByRole('button', { name: 'Wingspan' })[0]
+  await user.click(trigger)
 
   const dialog = await screen.findByRole('dialog', { name: 'Wingspan' })
   expect(within(dialog).getByText('Stonemaier Games, 2019')).toBeInTheDocument()
@@ -295,6 +296,8 @@ test('een game opent een snel detailvenster met een link naar de catalogus', asy
 
   await user.click(within(dialog).getByRole('button', { name: 'Sluiten' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // Na het sluiten staat de focus weer op de knop die het venster opende
+  expect(trigger).toHaveFocus()
 })
 
 test('een lid opent een snel detailvenster met openbare planken en een link naar het profiel', async () => {
@@ -307,7 +310,13 @@ test('een lid opent een snel detailvenster met openbare planken en een link naar
   const dialog = await screen.findByRole('dialog', { name: 'daan' })
   expect(within(dialog).getByRole('link', { name: 'Naar profiel' })).toHaveAttribute(
     'href',
-    expect.stringMatching(/^\/members\//),
+    '/members/m2',
   )
-  await waitFor(() => expect(within(dialog).queryByText('Planken laden…')).not.toBeInTheDocument())
+  // Alleen openbare planken; de privéplank van daan staat er niet tussen
+  expect(await within(dialog).findByRole('link', { name: 'Campagnes' })).toHaveAttribute(
+    'href',
+    '/shelves/3',
+  )
+  expect(within(dialog).getByRole('link', { name: 'Partyspellen' })).toBeInTheDocument()
+  expect(within(dialog).queryByText('Mijn geheime favorieten')).not.toBeInTheDocument()
 })

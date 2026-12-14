@@ -6,7 +6,6 @@ import IconButton from '../../components/ui/IconButton'
 import { CheckIcon, XIcon } from '../../components/ui/Icons'
 import PageSpinner from '../../components/ui/PageSpinner'
 import type { Game, Member, OfferStatus } from '../../types'
-import { formatEdition } from '../../utils/format'
 import { useAuth } from '../auth/useAuth'
 import GameQuickViewModal from '../catalogue/GameQuickViewModal'
 import MemberQuickViewModal from '../members/MemberQuickViewModal'
@@ -40,9 +39,8 @@ const sections: Record<Direction, { title: string; empty: string }> = {
   },
 }
 
-// Open biedingen zijn geldig of verlopen; de andere statussen zijn afgesloten
+// Een open bod is geldig of verlopen
 function validityOf(offer: OfferOverview) {
-  if (offer.status !== 'Open') return { state: 'closed', label: 'Afgesloten' }
   return offer.isValid
     ? { state: 'valid', label: 'Geldig' }
     : { state: 'expired', label: 'Verlopen' }
@@ -75,7 +73,6 @@ function TradeSide({
         <button
           type="button"
           className="btn btn--link my-offers__game"
-          title={formatEdition(game)}
           onClick={() => onShowGame(game)}
         >
           {game.title}
@@ -117,7 +114,7 @@ function OfferRow({
           <span className="visually-hidden">{received ? 'Bod van ' : 'Bod aan '}</span>
           <button
             type="button"
-            className="btn btn--link"
+            className="btn btn--link my-offers__member"
             onClick={() => onShowMember(counterparty)}
           >
             {counterparty.userName}
@@ -168,18 +165,21 @@ function OfferRow({
         {offer.status === 'Open' &&
           (received ? (
             <>
-              <IconButton
-                icon={<CheckIcon />}
-                tooltip={acceptBlockReason ?? 'Accepteren'}
-                label={accept.isPending ? 'Bezig met accepteren…' : 'Accepteren'}
-                variant="outline-success"
-                disabled={isBusy || acceptBlockReason !== null}
-                aria-describedby={acceptBlockReason ? acceptHintId : undefined}
-                onClick={() => {
-                  reject.reset()
-                  accept.mutate(offer.id)
-                }}
-              />
+              {/* Een uitgeschakelde knop krijgt geen hover; de tooltip met de reden zit daarom op de span */}
+              <span data-tooltip={acceptBlockReason ?? undefined}>
+                <IconButton
+                  icon={<CheckIcon />}
+                  tooltip="Accepteren"
+                  label={accept.isPending ? 'Bezig met accepteren…' : 'Accepteren'}
+                  variant="outline-success"
+                  disabled={isBusy || acceptBlockReason !== null}
+                  aria-describedby={acceptBlockReason ? acceptHintId : undefined}
+                  onClick={() => {
+                    reject.reset()
+                    accept.mutate(offer.id)
+                  }}
+                />
+              </span>
               <IconButton
                 icon={<XIcon />}
                 tooltip="Afwijzen"

@@ -3,7 +3,7 @@ import BoxImage from '../../components/games/BoxImage'
 import Modal from '../../components/ui/Modal'
 import type { Game } from '../../types'
 import { formatEdition, formatPlayers, formatPlayingTime } from '../../utils/format'
-import './QuickViewModal.css'
+import '../../components/ui/QuickViewModal.css'
 
 // Snel de details van een game bekijken zonder de pagina te verlaten
 export default function GameQuickViewModal({ game, onClose }: { game: Game; onClose: () => void }) {

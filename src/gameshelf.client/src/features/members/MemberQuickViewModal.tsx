@@ -4,7 +4,7 @@ import Alert from '../../components/ui/Alert'
 import Modal from '../../components/ui/Modal'
 import type { Member } from '../../types'
 import { useMemberShelves } from '../shelves/api'
-import '../catalogue/QuickViewModal.css'
+import '../../components/ui/QuickViewModal.css'
 
 // Snel de planken van een lid bekijken zonder de pagina te verlaten
 export default function MemberQuickViewModal({
