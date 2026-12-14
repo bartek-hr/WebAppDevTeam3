@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text;
 using GameShelf.Server.Auth;
 using GameShelf.Server.Data;
 using GameShelf.Server.Dtos;
@@ -16,6 +17,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 
 namespace GameShelf.Server.Tests;
 
@@ -400,6 +403,26 @@ public class AuthTests
         using var committeeRequest = AuthorizedRequest(HttpMethod.Get, "/api/test-auth/committee", login.Token);
         var allowed = await client.SendAsync(committeeRequest);
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+
+        // Ook met de bestaande token geldt promotie direct en na degradatie wordt 403 direct afgedwongen
+        using (var oldTokenAllowedReq = AuthorizedRequest(HttpMethod.Get, "/api/test-auth/committee", registered.Token))
+        {
+            var oldTokenAllowed = await client.SendAsync(oldTokenAllowedReq);
+            Assert.Equal(HttpStatusCode.OK, oldTokenAllowed.StatusCode);
+        }
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Member>>();
+            var member = await userManager.FindByIdAsync(registered.Member.Id);
+            Assert.NotNull(member);
+            var removeResult = await userManager.RemoveFromRoleAsync(member, AuthRoles.Committee);
+            Assert.True(removeResult.Succeeded);
+        }
+
+        using var demotedRequest = AuthorizedRequest(HttpMethod.Get, "/api/test-auth/committee", login.Token);
+        var demoted = await client.SendAsync(demotedRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, demoted.StatusCode);
     }
 
     [Fact]
@@ -414,5 +437,81 @@ public class AuthTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ApiError>();
         Assert.Equal("Log in om verder te gaan.", error?.Message);
+    }
+
+    [Fact]
+    public async Task Jwt_rejects_wrong_key_expired_and_unsigned_tokens_with_401()
+    {
+        using var factory = new AuthTestFactory();
+        using var client = CreateClient(factory);
+
+        var registered = await RegisterUserAsync(client, "jwtcheck", "jwtcheck@example.com", "wachtwoord123");
+        var jwtOptions = factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
+        var claims = new[] { new Claim(JwtRegisteredClaimNames.Sub, registered.Member.Id) };
+        var handler = new JwtSecurityTokenHandler();
+
+        // Verkeerde sleutel
+        var wrongKeyCreds = new SigningCredentials(
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes("een-compleet-andere-geheime-sleutel-van-32-plus-bytes!")),
+            SecurityAlgorithms.HmacSha256);
+        var wrongKeyToken = handler.WriteToken(new JwtSecurityToken(
+            issuer: jwtOptions.Issuer,
+            audience: jwtOptions.Audience,
+            claims: claims,
+            notBefore: DateTime.UtcNow.AddMinutes(-5),
+            expires: DateTime.UtcNow.AddMinutes(10),
+            signingCredentials: wrongKeyCreds));
+
+        using (var req = AuthorizedRequest(HttpMethod.Get, "/api/auth/me", wrongKeyToken))
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(req)).StatusCode);
+
+        // Verlopen token (voorbij 1 min clock skew)
+        var validCreds = new SigningCredentials(
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key)),
+            SecurityAlgorithms.HmacSha256);
+        var expiredToken = handler.WriteToken(new JwtSecurityToken(
+            issuer: jwtOptions.Issuer,
+            audience: jwtOptions.Audience,
+            claims: claims,
+            notBefore: DateTime.UtcNow.AddMinutes(-15),
+            expires: DateTime.UtcNow.AddMinutes(-5),
+            signingCredentials: validCreds));
+
+        using (var req = AuthorizedRequest(HttpMethod.Get, "/api/auth/me", expiredToken))
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(req)).StatusCode);
+
+        // Ongetekend token (alg: none)
+        var unsignedToken = handler.WriteToken(new JwtSecurityToken(
+            issuer: jwtOptions.Issuer,
+            audience: jwtOptions.Audience,
+            claims: claims,
+            notBefore: DateTime.UtcNow.AddMinutes(-1),
+            expires: DateTime.UtcNow.AddMinutes(10)));
+
+        using (var req = AuthorizedRequest(HttpMethod.Get, "/api/auth/me", unsignedToken))
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(req)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Register_rejects_email_over_256_chars_and_login_rejects_empty_fields_with_400()
+    {
+        using var factory = new AuthTestFactory();
+        using var client = CreateClient(factory);
+
+        var longEmail = $"{new string('a', 250)}@example.com";
+        var regResponse = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            userName = "lange_mail",
+            email = longEmail,
+            password = "wachtwoord123",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, regResponse.StatusCode);
+
+        var emptyLogin = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            userNameOrEmail = "   ",
+            password = "wachtwoord123",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, emptyLogin.StatusCode);
     }
 }

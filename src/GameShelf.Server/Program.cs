@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
@@ -45,11 +46,10 @@ builder.Services
     .AddEntityFrameworkStores<GameShelfDbContext>()
     .AddSignInManager();
 
-// JWT-configuratie vroegtijdig valideren zodat een ontbrekende of te korte key direct opvalt
-var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
-var jwtOptions = jwtSection.Get<JwtOptions>() ?? new JwtOptions();
+// JWT-configuratie eenmalig binden en valideren zodat tekenen en verifiëren altijd exact dezelfde instellingen gebruiken
+var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 jwtOptions.Validate();
-builder.Services.Configure<JwtOptions>(jwtSection);
+builder.Services.AddSingleton(Options.Create(jwtOptions));
 
 var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
 builder.Services
@@ -69,10 +69,42 @@ builder.Services
             ValidAudience = jwtOptions.Audience,
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = signingKey,
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1),
             NameClaimType = ClaimTypes.Name,
             RoleClaimType = ClaimTypes.Role,
+        };
+        // Synchroniseer bestaan en Identity-rollen uit de database zodat /me en CommitteeOnly nooit uiteenlopen
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var memberId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (string.IsNullOrWhiteSpace(memberId))
+                {
+                    context.Fail("Ongeldige token-claims.");
+                    return;
+                }
+
+                var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<Member>>();
+                var member = await userManager.FindByIdAsync(memberId);
+                if (member is null)
+                {
+                    context.Fail("Lid bestaat niet meer.");
+                    return;
+                }
+
+                if (context.Principal?.Identity is ClaimsIdentity identity)
+                {
+                    foreach (var existingRole in identity.FindAll(ClaimTypes.Role).ToList())
+                        identity.RemoveClaim(existingRole);
+
+                    var roles = await userManager.GetRolesAsync(member);
+                    foreach (var role in roles)
+                        identity.AddClaim(new Claim(ClaimTypes.Role, role));
+                }
+            },
         };
     });
 

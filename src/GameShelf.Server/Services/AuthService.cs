@@ -2,6 +2,7 @@ using GameShelf.Server.Auth;
 using GameShelf.Server.Dtos;
 using GameShelf.Server.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Services;
 
@@ -33,7 +34,19 @@ public sealed class AuthService(
             IsCommittee = false,
         };
 
-        var createResult = await userManager.CreateAsync(member, password);
+        IdentityResult createResult;
+        try
+        {
+            createResult = await userManager.CreateAsync(member, password);
+        }
+        catch (DbUpdateException)
+        {
+            var conflictMessage = await userManager.FindByNameAsync(userName) is not null
+                ? DuplicateUserNameMessage
+                : DuplicateEmailMessage;
+            return AuthServiceResult<AuthResponseDto>.Fail(StatusCodes.Status409Conflict, conflictMessage);
+        }
+
         if (!createResult.Succeeded)
             return MapCreateFailure(createResult.Errors);
 
@@ -53,7 +66,7 @@ public sealed class AuthService(
         if (member is null)
             return AuthServiceResult<AuthResponseDto>.Fail(StatusCodes.Status401Unauthorized, InvalidCredentialsMessage);
 
-        var signInResult = await signInManager.CheckPasswordSignInAsync(member, request.Password!, lockoutOnFailure: false);
+        var signInResult = await signInManager.CheckPasswordSignInAsync(member, request.Password!, lockoutOnFailure: true);
         if (!signInResult.Succeeded)
             return AuthServiceResult<AuthResponseDto>.Fail(StatusCodes.Status401Unauthorized, InvalidCredentialsMessage);
 

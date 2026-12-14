@@ -19,6 +19,7 @@ public sealed record RegisterRequest(
     string? UserName,
 
     [Required(ErrorMessage = "Vul een e-mailadres in.")]
+    [StringLength(256, ErrorMessage = "E-mailadres mag maximaal 256 tekens lang zijn.")]
     [EmailAddress(ErrorMessage = "Vul een geldig e-mailadres in.")]
     string? Email,
 
