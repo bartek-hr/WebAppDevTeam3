@@ -7,9 +7,7 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
-// Ongeldige invoer: 400 met de eerste validatiemelding, in dezelfde vorm als alle andere fouten
+// API & validatie (ongeldige invoer geeft 400 met de eerste validatiemelding als ApiError)
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
@@ -22,14 +20,17 @@ builder.Services.AddControllers()
                 .FirstOrDefault(text => !string.IsNullOrEmpty(text));
             return new BadRequestObjectResult(message is null ? ApiError.ForStatus(400) : new ApiError(message));
         });
+// Database
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
-// Alleen de origins uit Cors:AllowedOrigins mogen de API vanuit een andere origin aanroepen
+
+// Features (registreer hier nieuwe services uit Features/<Domein>/)
+
+// CORS & OpenAPI
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
     .AllowAnyHeader()
     .AllowAnyMethod()));
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -44,7 +45,7 @@ app.UseStatusCodePages(context =>
 app.UseDefaultFiles();
 app.MapStaticAssets();
 
-// Configure the HTTP request pipeline.
+// Middleware & routing
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
