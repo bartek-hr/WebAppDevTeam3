@@ -1,20 +1,14 @@
 import { useState } from 'react'
-import { format, parseISO } from 'date-fns'
-import { nl } from 'date-fns/locale'
+import { format } from 'date-fns'
 import { Link } from 'react-router-dom'
 import { getErrorMessage } from '../../api/errors'
 import Alert from '../../components/Alert'
 import { PlusIcon } from '../../components/icons'
 import PageSpinner from '../../components/PageSpinner'
 import { useSessions } from './api'
+import { formatWhen } from './formatWhen'
 import type { Session } from './mocks'
 import './SessionsPage.css'
-
-// Bijv. 'woensdag 16 december · 19:30'; de tijd ontbreekt bij avonden zonder begintijd
-function formatWhen(session: Session) {
-  const day = format(parseISO(session.date), 'EEEE d MMMM', { locale: nl })
-  return session.time ? `${day} · ${session.time}` : day
-}
 
 function SessionStatus({ session }: { session: Session }) {
   if (session.isCancelled) return <span className="badge badge--danger">Geannuleerd</span>

@@ -1,67 +1,71 @@
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { getErrorMessage, isNotFound } from '../../api/errors'
+import Alert from '../../components/Alert'
+import { EditIcon } from '../../components/icons'
+import PageSpinner from '../../components/PageSpinner'
 import { useSession } from './api'
+import { formatWhen } from './formatWhen'
 import SessionSignups from './SessionSignups'
-import './css/SessionDetailPage.css'
+import './SessionDetailPage.css'
 
 export default function SessionDetailPage() {
-  const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const { id } = useParams()
+  const sessionId = Number(id)
+  const { data: session, isLoading, error } = useSession(sessionId)
 
-  // Een onbekend of ongeldig id geeft een 404 en daarmee "niet gevonden"
-  const query = useSession(Number(id))
-  const session = query.data
-  const loading = query.isLoading
-  const error = query.error ? 'Session not found' : null
-
-  if (loading) {
-    return <p>Loading session...</p>
-  }
-
-  if (error || !session) {
+  if (isLoading) return <PageSpinner />
+  if (!session) {
+    const notFound = !Number.isInteger(sessionId) || isNotFound(error)
     return (
-      <main>
-        <h1>Session not found</h1>
-        <p>{error ?? 'This session does not exist.'}</p>
-
-        <button onClick={() => navigate('/sessions')}>
-          Back to sessions
-        </button>
-      </main>
+      <Alert variant={notFound ? 'warning' : 'danger'}>
+        {notFound
+          ? 'Deze spelavond bestaat niet (meer).'
+          : `De spelavond kon niet geladen worden. ${getErrorMessage(error)}`}
+        <div className="session-detail-page__back">
+          <Link to="/sessions">Terug naar de spelavonden</Link>
+        </div>
+      </Alert>
     )
   }
 
+  const free = session.capacity - session.registered
+
   return (
-    <main>
-      <button onClick={() => navigate('/sessions')}>
-        &larr; Back to sessions
-      </button>
+    <>
+      <nav aria-label="Kruimelpad">
+        <ol className="breadcrumb">
+          <li>
+            <Link to="/sessions">Spelavonden</Link>
+          </li>
+          <li aria-current="page">{session.title}</li>
+        </ol>
+      </nav>
 
-      <h1>{session.title}</h1>
+      <div className="page-header">
+        <h1>{session.title}</h1>
+        <Link to={`/sessions/${session.id}/edit`} className="btn btn--outline-secondary">
+          <EditIcon />
+          Bewerken
+        </Link>
+      </div>
 
-      <dl>
-        <dt>Date</dt>
-        <dd>{session.date}</dd>
+      {session.isCancelled && (
+        <Alert variant="warning">Deze spelavond is geannuleerd en gaat niet door.</Alert>
+      )}
 
-        <dt>Location</dt>
+      <dl className="details-list">
+        <dt>Datum en tijd</dt>
+        <dd>{formatWhen(session)}</dd>
+        <dt>Plek</dt>
         <dd>{session.location}</dd>
-
-        <dt>Capacity</dt>
-        <dd>{session.capacity}</dd>
-
-        <dt>Registered</dt>
-        <dd>{session.registered}</dd>
-
-        <dt>Available places</dt>
-        <dd>{session.capacity - session.registered}</dd>
+        <dt>Bezetting</dt>
+        <dd>
+          {session.registered} van {session.capacity} plekken bezet
+          {free > 0 ? `, nog ${free} vrij` : ', vol'}
+        </dd>
       </dl>
 
-      <button
-        onClick={() => navigate(`/sessions/${session.id}/edit`)}
-      >
-        Edit session
-      </button>
-
       <SessionSignups session={session} />
-    </main>
+    </>
   )
 }

@@ -1,5 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '../../test/server'
 import { loginAs, renderRoutes } from '../../test/utils'
 import { resetSessionMocks } from './mocks'
 import SessionDetailPage from './SessionDetailPage'
@@ -65,4 +67,45 @@ test('een geannuleerde avond heeft geen aanmeldknop', async () => {
 
   await screen.findByRole('heading', { name: /Bevestigde spelers/ })
   expect(screen.queryByRole('button', { name: 'Aanmelden' })).not.toBeInTheDocument()
+})
+
+test('toont de gegevens van de avond in het Nederlands', async () => {
+  loginAs('m2')
+  renderRoutes(routes, '/sessions/3')
+
+  expect(await screen.findByRole('heading', { name: 'Pokeravond', level: 1 })).toBeInTheDocument()
+  expect(screen.getByText('4 van 4 plekken bezet, vol')).toBeInTheDocument()
+  expect(screen.getByText('clubruimte')).toBeInTheDocument()
+})
+
+test('meldt dat een geannuleerde avond niet doorgaat', async () => {
+  loginAs('m1')
+  renderRoutes(routes, '/sessions/4')
+
+  expect(
+    await screen.findByText('Deze spelavond is geannuleerd en gaat niet door.'),
+  ).toBeInTheDocument()
+})
+
+test('een onbekende avond geeft een melding met een link terug', async () => {
+  loginAs('m2')
+  renderRoutes(routes, '/sessions/999')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Deze spelavond bestaat niet (meer).')
+  expect(screen.getByRole('link', { name: 'Terug naar de spelavonden' })).toBeInTheDocument()
+})
+
+test('toont de foutmelding van de server als aanmelden mislukt', async () => {
+  const user = userEvent.setup()
+  loginAs('m2')
+  server.use(
+    http.post('/api/sessions/1/signups', () =>
+      HttpResponse.json({ message: 'Aanmelden lukt even niet' }, { status: 500 }),
+    ),
+  )
+  renderRoutes(routes, '/sessions/1')
+
+  await user.click(await screen.findByRole('button', { name: 'Aanmelden' }))
+
+  expect(await screen.findByText('Aanmelden lukt even niet')).toBeInTheDocument()
 })
