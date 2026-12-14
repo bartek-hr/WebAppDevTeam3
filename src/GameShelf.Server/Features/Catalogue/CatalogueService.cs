@@ -8,7 +8,12 @@ namespace GameShelf.Server.Features.Catalogue;
 
 public interface ICatalogueService
 {
-    Task<IReadOnlyList<GameDto>> GetAllAsync(CancellationToken cancellationToken = default);
+    // Alle filters zijn optioneel en versmallen samen het resultaat
+    Task<IReadOnlyList<GameDto>> GetAllAsync(
+        string? search = null,
+        string? category = null,
+        int? players = null,
+        CancellationToken cancellationToken = default);
 
     Task<ServiceResult<GameDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
@@ -19,10 +24,30 @@ public interface ICatalogueService
 
 public sealed class CatalogueService(GameShelfDbContext db) : ICatalogueService
 {
-    public async Task<IReadOnlyList<GameDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<GameDto>> GetAllAsync(
+        string? search = null,
+        string? category = null,
+        int? players = null,
+        CancellationToken cancellationToken = default)
     {
-        var games = await db.Games
-            .AsNoTracking()
+        var query = db.Games.AsNoTracking();
+
+        // Zoekt in titel en uitgever, net als de catalogus in de frontend; hoofdletters tellen niet
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(game =>
+                game.Title.ToLower().Contains(term) || game.Publisher.ToLower().Contains(term));
+        }
+
+        if (!string.IsNullOrWhiteSpace(category))
+            query = query.Where(game => game.Category == category);
+
+        // Een game past als dit aantal spelers binnen zijn minimum en maximum valt
+        if (players is > 0)
+            query = query.Where(game => game.MinPlayers <= players && players <= game.MaxPlayers);
+
+        var games = await query
             .OrderBy(game => game.Title)
             .ThenBy(game => game.ReleaseYear)
             .ThenBy(game => game.Id)

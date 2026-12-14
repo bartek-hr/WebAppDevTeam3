@@ -9,9 +9,14 @@ namespace GameShelf.Server.Features.Catalogue;
 [Route("api/games")]
 public sealed class CatalogueController(ICatalogueService catalogueService) : ControllerBase
 {
+    // GET /api/games?q=catan&category=Strategie&players=4 (dezelfde namen als de filters in de frontend)
     [HttpGet]
-    public async Task<IActionResult> GetAll(CancellationToken cancellationToken) =>
-        Ok(await catalogueService.GetAllAsync(cancellationToken));
+    public async Task<IActionResult> GetAll(
+        [FromQuery] string? q,
+        [FromQuery] string? category,
+        [FromQuery] int? players,
+        CancellationToken cancellationToken) =>
+        Ok(await catalogueService.GetAllAsync(q, category, players, cancellationToken));
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken) =>

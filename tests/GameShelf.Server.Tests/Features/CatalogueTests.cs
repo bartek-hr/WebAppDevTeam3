@@ -107,4 +107,25 @@ public sealed class CatalogueTests : IDisposable
         Assert.Equal($"/api/games/{created.Id}", response.Headers.Location?.OriginalString);
         Assert.Equal("Catan", (await client.GetFromJsonAsync<GameDto>($"/api/games/{created.Id}"))!.Title);
     }
+
+    private async Task<List<string>> TitlesAsync(HttpClient client, string query) =>
+        (await client.GetFromJsonAsync<List<GameDto>>($"/api/games?{query}"))!.Select(game => game.Title).ToList();
+
+    [Fact]
+    public async Task Get_filters_on_title_or_publisher_category_and_number_of_players()
+    {
+        await SeedAsync(
+            NewGame("Catan", "999 Games", 1995, "Strategie", 3, 4),
+            NewGame("Carcassonne", "999 Games", 2000, "Familie", 2, 5),
+            NewGame("Patchwork", "Lookout Games", 2014, "Voor twee", 2, 2),
+            NewGame("Wingspan", "Stonemaier Games", 2019, "Strategie", 1, 5));
+        using var client = await CreateMemberClientAsync();
+
+        Assert.Equal(["Catan"], await TitlesAsync(client, "q=CAT"));
+        Assert.Equal(["Carcassonne", "Catan"], await TitlesAsync(client, "q=999"));
+        Assert.Equal(["Catan", "Wingspan"], await TitlesAsync(client, "category=Strategie"));
+        Assert.Equal(["Carcassonne", "Patchwork", "Wingspan"], await TitlesAsync(client, "players=2"));
+        Assert.Equal(["Wingspan"], await TitlesAsync(client, "category=Strategie&players=5"));
+        Assert.Empty(await TitlesAsync(client, "q=bestaat-niet"));
+    }
 }
