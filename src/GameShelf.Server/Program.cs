@@ -1,7 +1,15 @@
+using System.Security.Claims;
+using System.Text;
 using GameShelf.Server;
+using GameShelf.Server.Auth;
 using GameShelf.Server.Data;
+using GameShelf.Server.Models;
+using GameShelf.Server.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +28,60 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
     });
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
+
+// Identity zonder cookie-redirects, zodat ongeauthenticeerde API-calls altijd 401 JSON teruggeven
+builder.Services
+    .AddIdentityCore<Member>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-";
+        options.Password.RequiredLength = 8;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+    })
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<GameShelfDbContext>()
+    .AddSignInManager();
+
+// JWT-configuratie vroegtijdig valideren zodat een ontbrekende of te korte key direct opvalt
+var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
+var jwtOptions = jwtSection.Get<JwtOptions>() ?? new JwtOptions();
+jwtOptions.Validate();
+builder.Services.Configure<JwtOptions>(jwtSection);
+
+var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = signingKey,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+            NameClaimType = ClaimTypes.Name,
+            RoleClaimType = ClaimTypes.Role,
+        };
+    });
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AuthPolicies.CommitteeOnly, policy => policy.RequireRole(AuthRoles.Committee));
+
+builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+
 // Alleen de origins uit Cors:AllowedOrigins mogen de API vanuit een andere origin aanroepen
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
@@ -29,6 +91,8 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+await AuthRoleSeeder.TryEnsureRolesAsync(app.Services, app.Logger);
 
 // Onverwachte fout: 500 zonder details naar buiten; de exception staat in de log
 app.UseExceptionHandler(errorApp => errorApp.Run(context =>
@@ -52,9 +116,10 @@ app.UseHttpsRedirection();
 
 app.UseCors();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+app.MapControllers().RequireAuthorization();
 
 // Een onbekende /api-route is een 404, niet de React-app
 app.MapFallback("/api/{**path}", () => Results.NotFound());

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,6 +10,7 @@ namespace GameShelf.Server.Tests;
 
 // Alleen voor deze tests: een controller die de foutpaden raakt
 [ApiController]
+[AllowAnonymous]
 [Route("api/test-errors")]
 public class TestErrorsController : ControllerBase
 {
