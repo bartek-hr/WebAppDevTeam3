@@ -33,6 +33,8 @@ builder.Services.AddControllers()
             return new BadRequestObjectResult(message is null ? ApiError.ForStatus(400) : new ApiError(message));
         });
 builder.Services.AddScoped<ICollectionService, CollectionService>();
+builder.Services.AddScoped<IShelfService, ShelfService>();
+builder.Services.AddScoped<IMemberProfileService, MemberProfileService>();
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
 
@@ -119,7 +121,6 @@ builder.Services.AddAuthorizationBuilder()
 
 builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 builder.Services.AddScoped<IAuthService, AuthService>();
-
 // Alleen de origins uit Cors:AllowedOrigins mogen de API vanuit een andere origin aanroepen
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
