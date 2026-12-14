@@ -1,4 +1,6 @@
+import { http, HttpResponse } from 'msw'
 import { screen, within } from '@testing-library/react'
+import { server } from '../../test/server'
 import { loginAs, renderRoutes } from '../../test/utils'
 import SessionsPage from './SessionsPage'
 
@@ -28,4 +30,15 @@ test('laat avonden die al geweest zijn weg', async () => {
 
   await findRow('Spelavond')
   expect(screen.queryByRole('link', { name: 'Nieuwjaarstoernooi Catan' })).not.toBeInTheDocument()
+})
+
+test('toont een foutmelding als de avonden niet geladen kunnen worden', async () => {
+  server.use(
+    http.get('/api/sessions', () =>
+      HttpResponse.json({ message: 'Server is even weg' }, { status: 500 }),
+    ),
+  )
+  renderRoutes(routes, '/sessions')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Server is even weg')
 })

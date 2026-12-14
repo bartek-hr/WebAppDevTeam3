@@ -1,7 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { api } from '../../api/client'
 import { getErrorMessage } from '../../api/errors'
 import Alert from '../../components/Alert'
 import PageSpinner from '../../components/PageSpinner'
@@ -12,7 +10,7 @@ import { daysUntilReturn, formatDate, toDateString } from '../lending/lendingRul
 import LoanDueText from '../lending/LoanDueText'
 import { LoanStatusBadge } from '../lending/StatusBadges'
 import '../lending/lending.css' // LoanDueText gebruikt .lending-danger
-import type { Session } from '../sessions/mocks'
+import { useSessions } from '../sessions/api'
 import { useOffers } from '../trading/api'
 import './HomePage.css'
 
@@ -71,12 +69,9 @@ export default function HomePage() {
   const { data: members } = useMembers()
   const offers = useOffers(member?.id)
   const loans = useLoans()
-  // shortcut: sessions heeft nog geen eigen hook en de mock kent geen host of aanmeldingen,
-  // dus dit toont alle komende avonden; filter op "eigen" zodra de sessie-API dat levert
-  const sessions = useQuery({
-    queryKey: ['sessions'],
-    queryFn: async () => (await api.get<Session[]>('/sessions')).data,
-  })
+  // shortcut: de sessie-mock kent geen host of aanmeldingen, dus dit toont alle komende
+  // avonden; filter op "eigen" zodra de sessiedata dat levert
+  const sessions = useSessions()
 
   const [today] = useState(() => toDateString(new Date()))
   const upcomingSessions = (sessions.data ?? [])

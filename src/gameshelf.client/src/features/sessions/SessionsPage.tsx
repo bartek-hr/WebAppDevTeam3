@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { nl } from 'date-fns/locale'
 import { Link } from 'react-router-dom'
+import { getErrorMessage } from '../../api/errors'
 import Alert from '../../components/Alert'
 import { PlusIcon } from '../../components/icons'
+import PageSpinner from '../../components/PageSpinner'
+import { useSessions } from './api'
 import type { Session } from './mocks'
 import './SessionsPage.css'
 
@@ -25,41 +28,11 @@ function SessionStatus({ session }: { session: Session }) {
 }
 
 export default function SessionsPage() {
-  const [sessions, setSessions] = useState<Session[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const sessions = useSessions()
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
 
-  useEffect(() => {
-    fetch('/api/sessions')
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Failed to fetch sessions')
-        }
-
-        return response.json()
-      })
-      .then((data: Session[]) => {
-        setSessions(data)
-      })
-      .catch((error: Error) => {
-        setError(error.message)
-      })
-      .finally(() => {
-        setLoading(false)
-      })
-  }, [])
-
-  if (loading) {
-    return <p>Loading sessions...</p>
-  }
-
-  if (error) {
-    return <p>Error: {error}</p>
-  }
-
   // Komende avonden, ook de geannuleerde: wie zich had aangemeld moet zien dat het niet doorgaat
-  const upcoming = sessions
+  const upcoming = (sessions.data ?? [])
     .filter((session) => session.date >= today)
     .sort(
       (a, b) =>
@@ -76,7 +49,13 @@ export default function SessionsPage() {
         </Link>
       </div>
 
-      {upcoming.length === 0 ? (
+      {sessions.isLoading ? (
+        <PageSpinner />
+      ) : sessions.isError ? (
+        <Alert variant="danger">
+          De spelavonden konden niet geladen worden. {getErrorMessage(sessions.error)}
+        </Alert>
+      ) : upcoming.length === 0 ? (
         <Alert variant="neutral">Er staan geen spelavonden gepland.</Alert>
       ) : (
         <div className="table-scroll">
