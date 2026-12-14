@@ -2,11 +2,18 @@ import { format, parseISO } from 'date-fns'
 import { Link } from 'react-router-dom'
 import { getErrorMessage } from '../../api/errors'
 import Alert from '../../components/ui/Alert'
+import { CheckIcon, XIcon } from '../../components/ui/Icons'
 import PageSpinner from '../../components/ui/PageSpinner'
 import type { Game, OfferStatus } from '../../types'
 import { formatEdition } from '../../utils/format'
 import { useAuth } from '../auth/useAuth'
-import { useOffers, type OfferOverview } from './api'
+import {
+  useAcceptOffer,
+  useCancelOffer,
+  useOffers,
+  useRejectOffer,
+  type OfferOverview,
+} from './api'
 import { OFFER_VALIDITY_DAYS, offerValidUntil } from './tradingRules'
 import './MyOffersPage.css'
 
@@ -77,6 +84,18 @@ function OfferRow({ offer, direction }: { offer: OfferOverview; direction: Direc
   const validity = validityOf(offer)
   const validUntil = offerValidUntil(offer.createdOn)
 
+  const accept = useAcceptOffer()
+  const reject = useRejectOffer()
+  const cancel = useCancelOffer()
+  const isBusy = accept.isPending || reject.isPending || cancel.isPending
+  const actionError = accept.error ?? reject.error ?? cancel.error
+  const acceptBlockReason = offer.wishlistItem.isFulfilled
+    ? 'Dit verlanglijstitem is al vervuld.'
+    : !offer.isValid
+      ? 'Een verlopen bod kan niet worden geaccepteerd.'
+      : null
+  const acceptHintId = `offer-${offer.id}-accept-reason`
+
   return (
     <article className="my-offers__offer">
       <header className="my-offers__party">
@@ -126,6 +145,65 @@ function OfferRow({ offer, direction }: { offer: OfferOverview; direction: Direc
           </dd>
         </div>
       </dl>
+
+      {(offer.status === 'Open' || actionError) && (
+        <div className="my-offers__actions">
+          {offer.status === 'Open' &&
+            (received ? (
+              <>
+                <div className="cluster">
+                  <button
+                    type="button"
+                    className="btn btn--success btn--sm"
+                    disabled={isBusy || acceptBlockReason !== null}
+                    aria-describedby={acceptBlockReason ? acceptHintId : undefined}
+                    onClick={() => {
+                      reject.reset()
+                      accept.mutate(offer.id)
+                    }}
+                  >
+                    <CheckIcon />
+                    {accept.isPending ? 'Bezig met accepteren…' : 'Accepteren'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--outline-danger btn--sm"
+                    disabled={isBusy}
+                    onClick={() => {
+                      accept.reset()
+                      reject.mutate(offer.id)
+                    }}
+                  >
+                    <XIcon />
+                    {reject.isPending ? 'Bezig met afwijzen…' : 'Afwijzen'}
+                  </button>
+                </div>
+                {acceptBlockReason && (
+                  <p id={acceptHintId} className="my-offers__action-hint">
+                    {acceptBlockReason}
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="cluster">
+                <button
+                  type="button"
+                  className="btn btn--outline-secondary btn--sm"
+                  disabled={isBusy}
+                  onClick={() => cancel.mutate(offer.id)}
+                >
+                  <XIcon />
+                  {cancel.isPending ? 'Bezig met annuleren…' : 'Annuleren'}
+                </button>
+              </div>
+            ))}
+          {actionError && (
+            <Alert variant="danger" className="my-offers__error">
+              {getErrorMessage(actionError)}
+            </Alert>
+          )}
+        </div>
+      )}
     </article>
   )
 }
@@ -167,7 +245,8 @@ export default function MyOffersPage() {
         <h1 className="my-offers__title">Mijn biedingen</h1>
         <p className="my-offers__lead">
           Een open bod is {OFFER_VALIDITY_DAYS} dagen geldig, tot en met de vermelde datum.
-          Biedingen accepteren, afwijzen en annuleren volgt later.
+          Ontvangen biedingen kun je accepteren of afwijzen; verstuurde biedingen kun je annuleren
+          zolang ze open zijn.
         </p>
       </div>
       {isPending ? (

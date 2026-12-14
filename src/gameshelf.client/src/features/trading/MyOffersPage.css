@@ -227,6 +227,25 @@
   font-size: var(--font-size-sm);
 }
 
+/* Actieknoppen en meldingen onderaan een open bod */
+.my-offers__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+}
+
+.my-offers__action-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.my-offers__error {
+  margin-bottom: 0;
+  font-size: var(--font-size-sm);
+}
+
 /* ---------- Breder: games naast elkaar ---------- */
 
 @media (min-width: 576px) {
@@ -273,5 +292,9 @@
   .my-offers__terms {
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .my-offers__actions {
+    grid-column: 2 / -1;
   }
 }
