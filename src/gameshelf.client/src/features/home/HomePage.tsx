@@ -16,7 +16,7 @@ import './HomePage.css'
 
 const MAX_ITEMS = 5
 
-// shortcut: "binnenkort" is nog niet met het team afgesproken (#35), pas dit getal dan aan
+// Teamafspraak (#35): een lening moet "binnenkort" terug als dat binnen 7 dagen is
 const DUE_SOON_DAYS = 7
 
 interface DashboardCardProps {
