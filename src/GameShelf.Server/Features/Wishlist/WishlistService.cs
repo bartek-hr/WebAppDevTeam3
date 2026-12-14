@@ -4,19 +4,22 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Features.Wishlist;
 
-public class WishlistService : IWishlistService
+public interface IWishlistService
 {
-    private readonly GameShelfDbContext _context;
+    Task<IEnumerable<WishlistItemDto>> GetMyWishlistAsync(string ownerId);
+    Task<IEnumerable<WishlistItemDto>> GetAllAsync(int? gameId, string? memberId);
+    Task<WishlistItemDto?> GetByIdAsync(int id);
+    Task<WishlistItemDto> CreateAsync(string ownerId, CreateWishlistItemDto dto);
+    Task<WishlistItemDto?> UpdateAsync(int id, string ownerId, UpdateWishlistItemDto dto);
+    Task<bool> DeleteAsync(int id, string ownerId);
+    Task<bool> CanReceiveOffersAsync(int wishlistItemId);
+}
 
-    public WishlistService(GameShelfDbContext context)
+public class WishlistService(GameShelfDbContext context) : IWishlistService
+{
+    public async Task<IEnumerable<WishlistItemDto>> GetMyWishlistAsync(string ownerId)
     {
-        _context = context;
-    }
-
-    public async Task<IEnumerable<WishlistItemDto>> GetMyWishlistAsync(
-        string ownerId)
-    {
-        var items = await _context.WishlistItems
+        var items = await context.WishlistItems
             .AsNoTracking()
             .Include(w => w.Owner)
             .Include(w => w.Game)
@@ -26,11 +29,9 @@ public class WishlistService : IWishlistService
         return items.Select(MapToDto);
     }
 
-    public async Task<IEnumerable<WishlistItemDto>> GetAllAsync(
-        int? gameId,
-        string? memberId)
+    public async Task<IEnumerable<WishlistItemDto>> GetAllAsync(int? gameId, string? memberId)
     {
-        var query = _context.WishlistItems
+        var query = context.WishlistItems
             .AsNoTracking()
             .Include(w => w.Owner)
             .Include(w => w.Game)
@@ -48,24 +49,20 @@ public class WishlistService : IWishlistService
 
     public async Task<WishlistItemDto?> GetByIdAsync(int id)
     {
-        var item = await _context.WishlistItems
+        var item = await context.WishlistItems
             .AsNoTracking()
             .Include(w => w.Owner)
             .Include(w => w.Game)
             .FirstOrDefaultAsync(w => w.Id == id);
 
-        return item == null ? null : MapToDto(item);
+        return item is null ? null : MapToDto(item);
     }
 
-    public async Task<WishlistItemDto> CreateAsync(
-        string ownerId,
-        CreateWishlistItemDto dto)
+    public async Task<WishlistItemDto> CreateAsync(string ownerId, CreateWishlistItemDto dto)
     {
         ValidatePriority(dto.Priority);
 
-        var gameExists = await _context.Games
-            .AnyAsync(g => g.Id == dto.GameId);
-
+        var gameExists = await context.Games.AnyAsync(g => g.Id == dto.GameId);
         if (!gameExists)
             throw new ArgumentException("Game does not exist.");
 
@@ -75,35 +72,27 @@ public class WishlistService : IWishlistService
             GameId = dto.GameId,
             Priority = dto.Priority,
             Note = dto.Note,
-            IsFulfilled = false
+            IsFulfilled = false,
         };
 
-        _context.WishlistItems.Add(item);
-        await _context.SaveChangesAsync();
+        context.WishlistItems.Add(item);
+        await context.SaveChangesAsync();
 
         return (await GetByIdAsync(item.Id))!;
     }
 
-    public async Task<WishlistItemDto?> UpdateAsync(
-        int id,
-        string ownerId,
-        UpdateWishlistItemDto dto)
+    public async Task<WishlistItemDto?> UpdateAsync(int id, string ownerId, UpdateWishlistItemDto dto)
     {
         ValidatePriority(dto.Priority);
 
-        var item = await _context.WishlistItems
-            .FirstOrDefaultAsync(w => w.Id == id);
-
-        if (item == null || item.OwnerId != ownerId)
+        var item = await context.WishlistItems.FirstOrDefaultAsync(w => w.Id == id);
+        if (item is null || item.OwnerId != ownerId)
             return null;
 
         if (item.IsFulfilled)
-            throw new InvalidOperationException(
-                "This wishlist item is already fulfilled.");
+            throw new InvalidOperationException("This wishlist item is already fulfilled.");
 
-        var gameExists = await _context.Games
-            .AnyAsync(g => g.Id == dto.GameId);
-
+        var gameExists = await context.Games.AnyAsync(g => g.Id == dto.GameId);
         if (!gameExists)
             throw new ArgumentException("Game does not exist.");
 
@@ -111,53 +100,47 @@ public class WishlistService : IWishlistService
         item.Priority = dto.Priority;
         item.Note = dto.Note;
 
-        await _context.SaveChangesAsync();
+        await context.SaveChangesAsync();
 
         return await GetByIdAsync(item.Id);
     }
 
     public async Task<bool> DeleteAsync(int id, string ownerId)
     {
-        var item = await _context.WishlistItems
-            .FirstOrDefaultAsync(w => w.Id == id);
-
-        if (item == null || item.OwnerId != ownerId)
+        var item = await context.WishlistItems.FirstOrDefaultAsync(w => w.Id == id);
+        if (item is null || item.OwnerId != ownerId)
             return false;
 
-        _context.WishlistItems.Remove(item);
-
-        await _context.SaveChangesAsync();
+        context.WishlistItems.Remove(item);
+        await context.SaveChangesAsync();
 
         return true;
+    }
+
+    public async Task<bool> CanReceiveOffersAsync(int wishlistItemId)
+    {
+        var item = await context.WishlistItems
+            .AsNoTracking()
+            .FirstOrDefaultAsync(w => w.Id == wishlistItemId);
+
+        return item is not null && !item.IsFulfilled;
     }
 
     private static void ValidatePriority(int priority)
     {
         if (priority < 1 || priority > 5)
-            throw new ArgumentException(
-                "Priority must be between 1 and 5.");
+            throw new ArgumentException("Priority must be between 1 and 5.");
     }
 
-    private static WishlistItemDto MapToDto(WishlistItem item)
+    private static WishlistItemDto MapToDto(WishlistItem item) => new()
     {
-        return new WishlistItemDto
-        {
-            Id = item.Id,
-            OwnerId = item.OwnerId,
-            OwnerName = item.Owner?.UserName ?? "",
-            GameId = item.GameId,
-            GameName = item.Game?.Title ?? "",
-            Priority = item.Priority,
-            Note = item.Note,
-            IsFulfilled = item.IsFulfilled
-        };
-    }
-    public async Task<bool> CanReceiveOffersAsync(int wishlistItemId)
-    {
-        var item = await _context.WishlistItems
-            .AsNoTracking()
-            .FirstOrDefaultAsync(w => w.Id == wishlistItemId);
-
-        return item != null && !item.IsFulfilled;
-    }
+        Id = item.Id,
+        OwnerId = item.OwnerId,
+        OwnerName = item.Owner?.UserName ?? "",
+        GameId = item.GameId,
+        GameName = item.Game?.Title ?? "",
+        Priority = item.Priority,
+        Note = item.Note,
+        IsFulfilled = item.IsFulfilled,
+    };
 }

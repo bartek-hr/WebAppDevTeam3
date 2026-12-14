@@ -9,12 +9,14 @@ in [docs/TAAKVERDELING.md](docs/TAAKVERDELING.md).
 ```
 GameShelf.sln
 ├── src/
-│   ├── gameshelf.client/        React + TypeScript (Vite) frontend
-│   └── GameShelf.Server/        ASP.NET Core Web API (.NET 10)
+│   ├── gameshelf.client/        React + TypeScript (Vite) frontend (features per domein)
+│   └── GameShelf.Server/        ASP.NET Core Web API (.NET 10) — Shared/, Data/, Models/, Features/
 ├── tests/
-│   └── GameShelf.Server.Tests/  xUnit-tests voor de backend
+│   └── GameShelf.Server.Tests/  xUnit-tests voor de backend (Infrastructure/ en Features/)
 └── docs/                        casus en taakverdeling
 ```
+
+Zie [src/GameShelf.Server/Features/README.md](src/GameShelf.Server/Features/README.md) voor de backend map- en bestandsnaamgeving per feature.
 
 ## Benodigdheden
 

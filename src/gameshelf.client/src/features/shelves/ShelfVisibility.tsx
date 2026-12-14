@@ -1,4 +1,4 @@
-import { GlobeIcon, LockIcon } from '../../components/icons'
+import { GlobeIcon, LockIcon } from '../../components/ui/Icons'
 
 export default function ShelfVisibility({ isPublic }: { isPublic: boolean }) {
   return isPublic ? (

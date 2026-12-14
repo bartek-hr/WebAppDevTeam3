@@ -1,4 +1,4 @@
-import Alert from '../../components/Alert'
+import Alert from '../../components/ui/Alert'
 import { useMembers } from './api'
 import { useAuth } from './useAuth'
 import './MockLoginHint.css'

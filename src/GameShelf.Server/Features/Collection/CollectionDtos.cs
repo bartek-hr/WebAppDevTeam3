@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-
 using GameShelf.Server.Models;
 
 namespace GameShelf.Server.Features.Collection;
