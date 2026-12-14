@@ -1,5 +1,8 @@
 namespace GameShelf.Server.Models;
 
+// De namen zijn gelijk aan de waarden in src/types/index.ts en worden als tekst opgeslagen
+public enum LoanRequestStatus { Pending, Approved, Rejected }
+
 public class LoanRequest
 {
     public int Id { get; set; }
