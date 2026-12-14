@@ -1,8 +1,37 @@
 using GameShelf.Server.Data;
 using GameShelf.Server.Models;
+using GameShelf.Server.Shared;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Features.Collection;
+
+public interface ICollectionService
+{
+    Task<IReadOnlyList<CollectionRecordDto>> GetMyCollectionAsync(
+        string ownerId,
+        CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<CollectionRecordDto>> AddAsync(
+        string ownerId,
+        AddCollectionRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<CollectionRecordDto>> UpdateAsync(
+        string ownerId,
+        int recordId,
+        UpdateCollectionRecordRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ServiceResult> DeleteAsync(
+        string ownerId,
+        int recordId,
+        CancellationToken cancellationToken = default);
+
+    Task<ServiceResult<IReadOnlyList<ShelfSummaryDto>>> GetShelvesForRecordAsync(
+        string ownerId,
+        int recordId,
+        CancellationToken cancellationToken = default);
+}
 
 public sealed class CollectionService(GameShelfDbContext db) : ICollectionService
 {
@@ -25,7 +54,7 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         return records.Select(record => record.ToDto()).ToList();
     }
 
-    public async Task<CollectionResult<CollectionRecordDto>> AddAsync(
+    public async Task<ServiceResult<CollectionRecordDto>> AddAsync(
         string ownerId,
         AddCollectionRequest request,
         CancellationToken cancellationToken = default)
@@ -34,14 +63,14 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
             .AsNoTracking()
             .FirstOrDefaultAsync(g => g.Id == request.GameId, cancellationToken);
         if (game is null)
-            return CollectionResult<CollectionRecordDto>.BadRequest("Kies een bestaande game.");
+            return ServiceResult<CollectionRecordDto>.BadRequest("Kies een bestaande game.");
 
         var alreadyOwned = await db.CollectionRecords
             .AnyAsync(
                 record => record.OwnerId == ownerId && record.GameId == request.GameId,
                 cancellationToken);
         if (alreadyOwned)
-            return CollectionResult<CollectionRecordDto>.Conflict("Deze game staat al in je collectie.");
+            return ServiceResult<CollectionRecordDto>.Conflict("Deze game staat al in je collectie.");
 
         var record = new CollectionRecord
         {
@@ -58,13 +87,15 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         }
         catch (DbUpdateException)
         {
-            return CollectionResult<CollectionRecordDto>.Conflict("Deze game staat al in je collectie.");
+            return ServiceResult<CollectionRecordDto>.Conflict("Deze game staat al in je collectie.");
         }
 
-        return CollectionResult<CollectionRecordDto>.Success(record.ToDto(game));
+        return ServiceResult<CollectionRecordDto>.Created(
+            record.ToDto(game),
+            $"/api/collection/{record.Id}");
     }
 
-    public async Task<CollectionResult<CollectionRecordDto>> UpdateAsync(
+    public async Task<ServiceResult<CollectionRecordDto>> UpdateAsync(
         string ownerId,
         int recordId,
         UpdateCollectionRecordRequest request,
@@ -76,30 +107,30 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
                 r => r.Id == recordId && r.OwnerId == ownerId,
                 cancellationToken);
         if (record is null)
-            return CollectionResult<CollectionRecordDto>.NotFound("Record niet gevonden.");
+            return ServiceResult<CollectionRecordDto>.NotFound("Record niet gevonden.");
 
         if (!Enum.IsDefined(request.Status))
         {
-            return CollectionResult<CollectionRecordDto>.BadRequest(
+            return ServiceResult<CollectionRecordDto>.BadRequest(
                 "Controleer status, aantal, beoordeling en notitie.");
         }
 
         if (request.Plays < 0 || request.Plays < record.Plays)
         {
-            return CollectionResult<CollectionRecordDto>.BadRequest(
+            return ServiceResult<CollectionRecordDto>.BadRequest(
                 "Het aantal keer gespeeld mag niet omlaag.");
         }
 
         if (request.Rating is < MinRating or > MaxRating)
         {
-            return CollectionResult<CollectionRecordDto>.BadRequest(
+            return ServiceResult<CollectionRecordDto>.BadRequest(
                 "Controleer status, aantal, beoordeling en notitie.");
         }
 
         var trimmedNote = request.Note?.Trim();
         if (trimmedNote?.Length > MaxNoteLength)
         {
-            return CollectionResult<CollectionRecordDto>.BadRequest(
+            return ServiceResult<CollectionRecordDto>.BadRequest(
                 "Gebruik maximaal 2000 tekens.");
         }
 
@@ -110,7 +141,7 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
 
         if (request.Rating is not null && effectiveStatus != RecordStatus.Played)
         {
-            return CollectionResult<CollectionRecordDto>.BadRequest(
+            return ServiceResult<CollectionRecordDto>.BadRequest(
                 "Eerst spelen, dan beoordelen.");
         }
 
@@ -123,7 +154,7 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
                     cancellationToken);
             if (otherInProgressCount >= MaxInProgress)
             {
-                return CollectionResult<CollectionRecordDto>.BadRequest(
+                return ServiceResult<CollectionRecordDto>.BadRequest(
                     "Maak eerst een campagne af: maximaal 3 campagnes tegelijk.");
             }
         }
@@ -135,10 +166,10 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
 
         await db.SaveChangesAsync(cancellationToken);
 
-        return CollectionResult<CollectionRecordDto>.Success(record.ToDto());
+        return ServiceResult<CollectionRecordDto>.Ok(record.ToDto());
     }
 
-    public async Task<CollectionResult> DeleteAsync(
+    public async Task<ServiceResult> DeleteAsync(
         string ownerId,
         int recordId,
         CancellationToken cancellationToken = default)
@@ -149,17 +180,17 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
                 r => r.Id == recordId && r.OwnerId == ownerId,
                 cancellationToken);
         if (record is null)
-            return CollectionResult.NotFound("Record niet gevonden.");
+            return ServiceResult.NotFound("Record niet gevonden.");
 
         // Expliciet leegmaken zodat het record zowel in SQL Server als EF InMemory van elke plank verdwijnt
         record.Shelves.Clear();
         db.CollectionRecords.Remove(record);
         await db.SaveChangesAsync(cancellationToken);
 
-        return CollectionResult.Success();
+        return ServiceResult.NoContent();
     }
 
-    public async Task<CollectionResult<IReadOnlyList<ShelfSummaryDto>>> GetShelvesForRecordAsync(
+    public async Task<ServiceResult<IReadOnlyList<ShelfSummaryDto>>> GetShelvesForRecordAsync(
         string ownerId,
         int recordId,
         CancellationToken cancellationToken = default)
@@ -167,7 +198,7 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         var ownsRecord = await db.CollectionRecords
             .AnyAsync(r => r.Id == recordId && r.OwnerId == ownerId, cancellationToken);
         if (!ownsRecord)
-            return CollectionResult<IReadOnlyList<ShelfSummaryDto>>.NotFound("Record niet gevonden.");
+            return ServiceResult<IReadOnlyList<ShelfSummaryDto>>.NotFound("Record niet gevonden.");
 
         var shelves = await db.Shelves
             .AsNoTracking()
@@ -176,7 +207,7 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
             .OrderBy(shelf => shelf.Id)
             .ToListAsync(cancellationToken);
 
-        return CollectionResult<IReadOnlyList<ShelfSummaryDto>>.Success(
+        return ServiceResult<IReadOnlyList<ShelfSummaryDto>>.Ok(
             shelves.Select(shelf => shelf.ToSummaryDto()).ToList());
     }
 }

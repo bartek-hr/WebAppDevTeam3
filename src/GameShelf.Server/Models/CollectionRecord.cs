@@ -2,6 +2,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Models;
 
+// De namen zijn gelijk aan de waarden in src/types/index.ts en worden als tekst opgeslagen
+public enum RecordStatus { NotPlayed, InProgress, Played }
+
 // Eén record per game die een lid bezit
 [Index(nameof(OwnerId), nameof(GameId), IsUnique = true)]
 public class CollectionRecord
