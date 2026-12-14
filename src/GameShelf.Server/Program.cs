@@ -1,4 +1,5 @@
 using GameShelf.Server;
+using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,8 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
     });
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
+    
+builder.Services.AddScoped<IWishlistService, WishlistService>();
 // Alleen de origins uit Cors:AllowedOrigins mogen de API vanuit een andere origin aanroepen
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
