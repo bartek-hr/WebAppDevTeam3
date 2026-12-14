@@ -77,3 +77,22 @@ test('aanmelden en afmelden vragen om in te loggen', async () => {
     response: { status: 401 },
   })
 })
+
+test('je kunt je niet twee keer voor dezelfde avond aanmelden', async () => {
+  loginAs('m2')
+  await api.post('/sessions/1/signups')
+
+  await expect(api.post('/sessions/1/signups')).rejects.toMatchObject({
+    response: { status: 409, data: { message: 'Je bent al aangemeld voor deze spelavond.' } },
+  })
+  expect(await signupsOf(1)).toHaveLength(1)
+})
+
+test('aanmelden voor een geannuleerde avond kan niet', async () => {
+  loginAs('m1')
+
+  await expect(api.post('/sessions/4/signups')).rejects.toMatchObject({
+    response: { status: 409 },
+  })
+  expect(await signupsOf(4)).toHaveLength(3)
+})

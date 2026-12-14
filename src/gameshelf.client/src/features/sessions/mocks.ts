@@ -141,6 +141,18 @@ export const sessionsHandlers: HttpHandler[] = [
     if (!session) {
       return HttpResponse.json({ message: 'Deze spelavond bestaat niet.' }, { status: 404 })
     }
+    if (session.isCancelled) {
+      return HttpResponse.json(
+        { message: 'Deze spelavond is geannuleerd, aanmelden kan niet meer.' },
+        { status: 409 },
+      )
+    }
+    if (signups.some((s) => s.sessionId === session.id && s.memberId === me.id)) {
+      return HttpResponse.json(
+        { message: 'Je bent al aangemeld voor deze spelavond.' },
+        { status: 409 },
+      )
+    }
     const created: Signup = {
       id: Math.max(0, ...signups.map((s) => s.id)) + 1,
       sessionId: session.id,
