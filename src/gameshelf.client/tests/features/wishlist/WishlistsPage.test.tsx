@@ -272,12 +272,16 @@ test('bod geplaatst via /wishlists verschijnt ook in GET /api/offers', async () 
 
   await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-  const { data } = await api.get<Array<{ wishlistItemId: number; offeredById: string }>>('/offers')
+  const { data } = await api.get<
+    Array<{ wishlistItemId: number; offeredById: string; status: string; askedGame: { title: string } }>
+  >('/offers')
   expect(data).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         wishlistItemId: 5,
         offeredById: 'm1',
+        status: 'Open',
+        askedGame: expect.objectContaining({ title: 'Azul' }),
       }),
     ]),
   )
