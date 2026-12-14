@@ -110,6 +110,9 @@ public static class DevSeeder
         await SeedGamesAsync(db);
         await SeedCollectionsAsync(db);
         await SeedShelvesAsync(db);
+        await SeedLendingAsync(db);
+        await SeedSessionsAsync(db);
+        await SeedTradingAsync(db);
     }
 
     private static async Task SeedMembersAsync(UserManager<Member> userManager)
@@ -149,9 +152,7 @@ public static class DevSeeder
     private static async Task SeedCollectionsAsync(GameShelfDbContext db)
     {
         var memberIds = await MemberIdsAsync(db);
-        var games = (await db.Games.ToListAsync())
-            .GroupBy(g => (g.Title, g.Publisher))
-            .ToDictionary(group => group.Key, group => group.First());
+        var games = await GamesAsync(db);
         var existing = (await db.CollectionRecords.Select(r => new { r.OwnerId, r.GameId }).ToListAsync())
             .Select(r => (r.OwnerId, r.GameId))
             .ToHashSet();
@@ -204,8 +205,154 @@ public static class DevSeeder
         await db.SaveChangesAsync();
     }
 
+    // Uitleenlijst met "de doos bij de neef": sinds 2019 uitgeleend en nooit teruggekomen
+    private static async Task SeedLendingAsync(GameShelfDbContext db)
+    {
+        var memberIds = await MemberIdsAsync(db);
+        var games = await GamesAsync(db);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        var cousinBox = await AddBoxAsync(
+            db, memberIds["thijs"], games[("Pandemic Legacy: Season 1", "Z-Man Games")],
+            "Kaarten gesleeved, één stickervel mist");
+        if (cousinBox is not null)
+        {
+            db.LoanRequests.Add(new LoanRequest
+            {
+                Box = cousinBox,
+                RequesterId = memberIds["milan"],
+                Status = LoanRequestStatus.Approved,
+                CreatedOn = new DateOnly(2019, 3, 1),
+            });
+            // Vaste datums: deze lening blijft altijd te laat
+            db.Loans.Add(new Loan
+            {
+                Box = cousinBox,
+                BorrowerId = memberIds["milan"],
+                StartDate = new DateOnly(2019, 3, 7),
+                ReturnDate = new DateOnly(2019, 4, 4),
+            });
+        }
+
+        var catanBox = await AddBoxAsync(
+            db, memberIds["daan"], games[("Catan", "999 Games")], "Compleet, doos iets ingedeukt");
+        if (catanBox is not null)
+        {
+            db.LoanRequests.Add(new LoanRequest
+            {
+                Box = catanBox, RequesterId = memberIds["noor"], Status = LoanRequestStatus.Pending, CreatedOn = today.AddDays(-3),
+            });
+            db.LoanRequests.Add(new LoanRequest
+            {
+                Box = catanBox, RequesterId = memberIds["emma"], Status = LoanRequestStatus.Pending, CreatedOn = today.AddDays(-1),
+            });
+        }
+
+        await AddBoxAsync(
+            db, memberIds["noor"], games[("Codenames", "White Goblin Games")],
+            "Tien jaar oud, alles zit erin, hoeken met tape gerepareerd");
+        await db.SaveChangesAsync();
+    }
+
+    // Voegt de doos toe als de eigenaar deze game nog niet aanbiedt; anders null
+    private static async Task<Box?> AddBoxAsync(GameShelfDbContext db, string ownerId, Game game, string condition)
+    {
+        if (await db.Boxes.AnyAsync(b => b.OwnerId == ownerId && b.GameId == game.Id))
+            return null;
+
+        var box = new Box { OwnerId = ownerId, Game = game, Condition = condition };
+        db.Boxes.Add(box);
+        return box;
+    }
+
+    // Een volle avond: 12 aanmeldingen op 5 plekken, dus 5 bevestigd en 7 op de wachtlijst
+    private static async Task SeedSessionsAsync(GameShelfDbContext db)
+    {
+        const string title = "Grote spelavond in de clubruimte";
+        var memberIds = await MemberIdsAsync(db);
+        var hostId = memberIds["sanne"];
+        if (await db.GameSessions.AnyAsync(s => s.HostId == hostId && s.Title == title))
+            return;
+
+        var games = await GamesAsync(db);
+        var firstSignup = DateTime.Now.AddDays(-2);
+        db.GameSessions.Add(new GameSession
+        {
+            HostId = hostId,
+            Title = title,
+            StartsAt = DateTime.Today.AddDays(7).AddHours(19.5),
+            Place = "Clubruimte",
+            Capacity = 5,
+            // Op volgorde van aanmelden: de eerste vijf hebben een plek, de rest wacht
+            Signups = Members
+                .Select(member => member.UserName)
+                .Where(userName => userName != "sanne")
+                .Take(12)
+                .Select((userName, index) => new Signup
+                {
+                    MemberId = memberIds[userName],
+                    IsConfirmed = index < 5,
+                    CreatedAt = firstSignup.AddMinutes(10 * index),
+                    BroughtGame = index == 0 ? games[("Catan", "999 Games")] : null,
+                })
+                .ToList(),
+        });
+        await db.SaveChangesAsync();
+    }
+
+    // Verlanglijsten met op één wens een verlopen bod (ouder dan de geldigheidstermijn) en een geldig bod
+    private static async Task SeedTradingAsync(GameShelfDbContext db)
+    {
+        var memberIds = await MemberIdsAsync(db);
+        var games = await GamesAsync(db);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        var wish = await AddWishAsync(
+            db, memberIds["sanne"], games[("Gloomhaven", "Cephalofair Games")], 1, "Compleet, taal maakt niet uit.");
+        if (wish is not null)
+        {
+            db.Offers.Add(new Offer
+            {
+                WishlistItem = wish,
+                OfferedById = memberIds["noor"],
+                AskedGame = games[("Wingspan", "Stonemaier Games")],
+                CreatedOn = today.AddDays(-20),
+                Status = OfferStatus.Open,
+            });
+            db.Offers.Add(new Offer
+            {
+                WishlistItem = wish,
+                OfferedById = memberIds["daan"],
+                AskedGame = games[("Dixit", "Libellud")],
+                CreatedOn = today.AddDays(-1),
+                Status = OfferStatus.Open,
+            });
+        }
+
+        await AddWishAsync(db, memberIds["daan"], games[("Wingspan", "Stonemaier Games")], 1, null);
+        await AddWishAsync(db, memberIds["noor"], games[("Catan", "999 Games")], 2, "Liefst de Nederlandse editie.");
+        await db.SaveChangesAsync();
+    }
+
+    // Voegt de wens toe als het lid deze game nog niet op de verlanglijst heeft; anders null
+    private static async Task<WishlistItem?> AddWishAsync(
+        GameShelfDbContext db, string ownerId, Game game, int priority, string? note)
+    {
+        if (await db.WishlistItems.AnyAsync(w => w.OwnerId == ownerId && w.GameId == game.Id))
+            return null;
+
+        var wish = new WishlistItem { OwnerId = ownerId, Game = game, Priority = priority, Note = note };
+        db.WishlistItems.Add(wish);
+        return wish;
+    }
+
     private static Task<Dictionary<string, string>> MemberIdsAsync(GameShelfDbContext db) =>
         db.Users.Where(u => u.UserName != null).ToDictionaryAsync(u => u.UserName!, u => u.Id);
+
+    private static async Task<Dictionary<(string Title, string Publisher), Game>> GamesAsync(GameShelfDbContext db) =>
+        (await db.Games.ToListAsync())
+            .GroupBy(g => (g.Title, g.Publisher))
+            .ToDictionary(group => group.Key, group => group.First());
 
     private static Game NewGame(
         string title, string publisher, int releaseYear, string category,

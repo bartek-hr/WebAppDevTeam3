@@ -48,6 +48,10 @@ public class DevSeederTests
         var games = await db.Games.CountAsync();
         var records = await db.CollectionRecords.CountAsync();
         var shelves = await db.Shelves.CountAsync();
+        var boxes = await db.Boxes.CountAsync();
+        var loans = await db.Loans.CountAsync();
+        var signups = await db.Signups.CountAsync();
+        var offers = await db.Offers.CountAsync();
 
         await SeedAsync(scope.ServiceProvider);
 
@@ -55,6 +59,38 @@ public class DevSeederTests
         Assert.Equal(games, await db.Games.CountAsync());
         Assert.Equal(records, await db.CollectionRecords.CountAsync());
         Assert.Equal(shelves, await db.Shelves.CountAsync());
+        Assert.Equal(boxes, await db.Boxes.CountAsync());
+        Assert.Equal(loans, await db.Loans.CountAsync());
+        Assert.Equal(signups, await db.Signups.CountAsync());
+        Assert.Equal(offers, await db.Offers.CountAsync());
+    }
+
+    [Fact]
+    public async Task Seeds_a_late_loan_a_full_session_with_waiting_list_and_an_expired_offer()
+    {
+        using var factory = new AuthTestFactory();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        await SeedAsync(scope.ServiceProvider);
+
+        // De doos bij de neef: sinds 2019 weg en nooit teruggebracht
+        var lateLoan = await db.Loans.SingleAsync(l => l.ReturnedOn == null && l.ReturnDate < today);
+        Assert.Equal(2019, lateLoan.ReturnDate.Year);
+
+        // 12 aanmeldingen op 5 plekken: de eerste vijf zijn bevestigd
+        var session = await db.GameSessions.Include(s => s.Signups).SingleAsync();
+        Assert.Equal(5, session.Capacity);
+        Assert.Equal(12, session.Signups.Count);
+        var inOrder = session.Signups.OrderBy(s => s.CreatedAt).ToList();
+        Assert.All(inOrder.Take(5), s => Assert.True(s.IsConfirmed));
+        Assert.All(inOrder.Skip(5), s => Assert.False(s.IsConfirmed));
+        Assert.True(session.StartsAt > DateTime.Now);
+
+        // Een open bod van meer dan 14 dagen oud is verlopen
+        Assert.Contains(await db.Offers.ToListAsync(),
+            o => o.Status == OfferStatus.Open && o.CreatedOn < today.AddDays(-14));
     }
 
     [Fact]
