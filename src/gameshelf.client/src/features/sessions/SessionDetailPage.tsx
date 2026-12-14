@@ -1,53 +1,17 @@
-import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useSession } from './api'
+import SessionSignups from './SessionSignups'
 import './css/SessionDetailPage.css'
-
-type Session = {
-  id: number
-  title: string
-  date: string
-  location: string
-  capacity: number
-  registered: number
-}
 
 export default function SessionDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
 
-  const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!id) {
-      setError('Session ID is missing')
-      setLoading(false)
-      return
-    }
-
-    setLoading(true)
-    setError(null)
-    setSession(null)
-
-    fetch(`/api/sessions/${id}`)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Session not found')
-        }
-
-        return response.json()
-      })
-      .then((data: Session) => {
-        setSession(data)
-      })
-      .catch((error: Error) => {
-        setError(error.message)
-      })
-      .finally(() => {
-        setLoading(false)
-      })
-  }, [id])
+  // Een onbekend of ongeldig id geeft een 404 en daarmee "niet gevonden"
+  const query = useSession(Number(id))
+  const session = query.data
+  const loading = query.isLoading
+  const error = query.error ? 'Session not found' : null
 
   if (loading) {
     return <p>Loading session...</p>
@@ -96,6 +60,8 @@ export default function SessionDetailPage() {
       >
         Edit session
       </button>
+
+      <SessionSignups session={session} />
     </main>
   )
 }
