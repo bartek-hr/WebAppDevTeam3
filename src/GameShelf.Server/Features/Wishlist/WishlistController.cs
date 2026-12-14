@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,112 +7,71 @@ namespace GameShelf.Server.Features.Wishlist;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class WishlistController : ControllerBase
+public class WishlistController(IWishlistService wishlistService) : ControllerBase
 {
-    private readonly IWishlistService _wishlistService;
-
-    public WishlistController(IWishlistService wishlistService)
-    {
-        _wishlistService = wishlistService;
-    }
-
-    private string? GetUserId()
-    {
-        return User.FindFirstValue(ClaimTypes.NameIdentifier);
-    }
-
     // GET: api/wishlist/mine
     [HttpGet("mine")]
     public async Task<IActionResult> GetMyWishlist()
     {
-        var userId = GetUserId();
-
-        if (userId == null)
+        var userId = User.GetMemberId();
+        if (userId is null)
             return Unauthorized();
 
-        return Ok(
-            await _wishlistService.GetMyWishlistAsync(userId));
+        return Ok(await wishlistService.GetMyWishlistAsync(userId));
     }
 
     // GET: api/wishlist?gameId=1&memberId=123
     [HttpGet]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] int? gameId,
-        [FromQuery] string? memberId)
-    {
-        var result = await _wishlistService.GetAllAsync(
-            gameId,
-            memberId);
-
-        return Ok(result);
-    }
+    public async Task<IActionResult> GetAll([FromQuery] int? gameId, [FromQuery] string? memberId) =>
+        Ok(await wishlistService.GetAllAsync(gameId, memberId));
 
     // GET: api/wishlist/1
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var result = await _wishlistService.GetByIdAsync(id);
-
-        if (result == null)
-            return NotFound();
-
-        return Ok(result);
+        var result = await wishlistService.GetByIdAsync(id);
+        return result is null ? NotFound() : Ok(result);
     }
 
     // POST: api/wishlist
     [HttpPost]
-    public async Task<IActionResult> Create(
-        CreateWishlistItemDto dto)
+    public async Task<IActionResult> Create(CreateWishlistItemDto dto)
     {
-        var userId = GetUserId();
-
-        if (userId == null)
+        var userId = User.GetMemberId();
+        if (userId is null)
             return Unauthorized();
 
         try
         {
-            var result = await _wishlistService.CreateAsync(
-                userId, dto);
-
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = result.Id },
-                result);
+            var result = await wishlistService.CreateAsync(userId, dto);
+            return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new ApiError(ex.Message));
         }
     }
 
     // PUT: api/wishlist/1
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(
-        int id,
-        UpdateWishlistItemDto dto)
+    public async Task<IActionResult> Update(int id, UpdateWishlistItemDto dto)
     {
-        var userId = GetUserId();
-
-        if (userId == null)
+        var userId = User.GetMemberId();
+        if (userId is null)
             return Unauthorized();
 
         try
         {
-            var result = await _wishlistService.UpdateAsync(
-                id, userId, dto);
-
-            if (result == null)
-                return NotFound();
-
-            return Ok(result);
+            var result = await wishlistService.UpdateAsync(id, userId, dto);
+            return result is null ? NotFound() : Ok(result);
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new ApiError(ex.Message));
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new ApiError(ex.Message));
         }
     }
 
@@ -120,27 +79,21 @@ public class WishlistController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var userId = GetUserId();
-
-        if (userId == null)
+        var userId = User.GetMemberId();
+        if (userId is null)
             return Unauthorized();
 
-        var deleted = await _wishlistService.DeleteAsync(
-            id, userId);
-
-        if (!deleted)
-            return NotFound();
-
-        return NoContent();
+        var deleted = await wishlistService.DeleteAsync(id, userId);
+        return deleted ? NoContent() : NotFound();
     }
+
     // GET: api/wishlist/1/can-receive-offers
     [HttpGet("{id:int}/can-receive-offers")]
     public async Task<IActionResult> CanReceiveOffers(int id)
     {
-        var result = await _wishlistService.CanReceiveOffersAsync(id);
-
+        var result = await wishlistService.CanReceiveOffersAsync(id);
         if (!result)
-            return BadRequest("This wishlist item cannot receive offers.");
+            return BadRequest(new ApiError("This wishlist item cannot receive offers."));
 
         return Ok(new { canReceiveOffers = true });
     }

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getErrorMessage } from '../../api/errors'
-import Alert from '../../components/Alert'
-import IconButton from '../../components/IconButton'
-import { EditIcon, PlusIcon, StarFillIcon, StarIcon, TrashIcon } from '../../components/icons'
-import PageSpinner from '../../components/PageSpinner'
+import Alert from '../../components/ui/Alert'
+import IconButton from '../../components/ui/IconButton'
+import { EditIcon, PlusIcon, StarFillIcon, StarIcon, TrashIcon } from '../../components/ui/Icons'
+import PageSpinner from '../../components/ui/PageSpinner'
 import type { CollectionRecord } from '../../types'
 import { formatEdition } from '../../utils/format'
-import AddCollectionModal from './AddCollectionModal'
+import AddCollectionModal from './modals/AddCollectionModal'
 import { useMyCollection, useUpdateCollectionRecord } from './api'
 import {
   isRecordStatus,
@@ -17,8 +17,8 @@ import {
   STATUS_VARIANTS,
   STATUSES,
 } from './collectionRules'
-import EditCollectionModal from './EditCollectionModal'
-import RemoveCollectionModal from './RemoveCollectionModal'
+import EditCollectionModal from './modals/EditCollectionModal'
+import RemoveCollectionModal from './modals/RemoveCollectionModal'
 import './CollectionPage.css'
 
 // Eigenaar: Joran (zie docs/TAAKVERDELING.md)

@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import PageSpinner from '../../components/PageSpinner'
+import PageSpinner from '../../components/ui/PageSpinner'
 import { useAuth } from './useAuth'
 
 // Wie niet is ingelogd gaat naar /login, en komt na het inloggen terug op deze pagina

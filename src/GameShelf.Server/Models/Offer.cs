@@ -1,5 +1,8 @@
 namespace GameShelf.Server.Models;
 
+// De namen zijn gelijk aan de waarden in src/types/index.ts en worden als tekst opgeslagen
+public enum OfferStatus { Open, Accepted, Rejected, Cancelled }
+
 // Of een bod nog geldig is wordt berekend uit CreatedOn, nooit opgeslagen
 public class Offer
 {
