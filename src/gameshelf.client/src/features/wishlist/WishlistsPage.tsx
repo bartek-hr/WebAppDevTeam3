@@ -55,46 +55,29 @@ export default function WishlistsPage() {
           Mijn verlanglijst
         </Link>
       </div>
-      <p className="text-muted wishlists-page__intro">
-        Ontdek welke games de leden graag willen hebben.
-      </p>
-      <form
-        role="search"
-        className="wishlists-page__filters"
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <div className="wishlists-page__search">
-          <label className="field__label" htmlFor="wishlist-search">
-            Zoek op game
-          </label>
-          <input
-            id="wishlist-search"
-            type="search"
-            className="input"
-            placeholder="Bijvoorbeeld Wingspan"
-            value={query}
-            onChange={(event) => setFilter('q', event.target.value)}
-          />
-        </div>
-        <div>
-          <label className="field__label" htmlFor="wishlist-member">
-            Lid
-          </label>
-          <select
-            id="wishlist-member"
-            className="input"
-            value={memberId}
-            onChange={(event) => setFilter('member', event.target.value)}
-          >
-            <option value="">Alle leden</option>
-            {memberId && !userNames.has(memberId) && <option value={memberId}>Onbekend lid</option>}
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.userName}
-              </option>
-            ))}
-          </select>
-        </div>
+      <form role="search" className="filter-bar" onSubmit={(event) => event.preventDefault()}>
+        <input
+          type="search"
+          className="input filter-bar__search"
+          placeholder="Zoek op game"
+          aria-label="Zoek op game"
+          value={query}
+          onChange={(event) => setFilter('q', event.target.value)}
+        />
+        <select
+          className="input"
+          aria-label="Lid"
+          value={memberId}
+          onChange={(event) => setFilter('member', event.target.value)}
+        >
+          <option value="">Alle leden</option>
+          {memberId && !userNames.has(memberId) && <option value={memberId}>Onbekend lid</option>}
+          {members.map((member) => (
+            <option key={member.id} value={member.id}>
+              {member.userName}
+            </option>
+          ))}
+        </select>
       </form>
       {isLoading && <PageSpinner />}
       {isError && (
@@ -145,7 +128,7 @@ export default function WishlistsPage() {
               {filtered.map((item) => (
                 <article className="card wishlist-card" key={item.id}>
                   <div className="wishlist-card__heading">
-                    <BoxImage game={item.game} height={64} className="wishlist-card__image" />
+                    <BoxImage game={item.game} height={52} className="wishlist-card__image" />
                     <div className="wishlist-card__title-group">
                       <h2 className="wishlist-card__title">
                         <Link className="card__link" to={`/catalogue/${item.game.id}`}>
