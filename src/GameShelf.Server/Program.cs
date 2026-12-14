@@ -72,6 +72,9 @@ app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("/index.html");
 
 await AuthRoleSeeder.TryEnsureRolesAsync(app.Services, app.Logger);
+// Demodata alleen lokaal, nooit in productie
+if (app.Environment.IsDevelopment())
+    await DevSeeder.TrySeedAsync(app.Services, app.Logger);
 
 app.Run();
 
