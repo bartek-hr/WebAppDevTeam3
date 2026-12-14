@@ -1,5 +1,6 @@
 import { api } from '../../api/client'
 import type { Signup } from '../../types'
+import { loginAs } from '../../test/utils'
 import { resetSessionMocks, type Session } from './mocks'
 
 beforeEach(() => resetSessionMocks())
@@ -21,5 +22,58 @@ test('aanmeldingen komen op volgorde van aanmelden, wachtlijst achteraan', async
 test('aanmeldingen van een onbekende avond geven 404', async () => {
   await expect(api.get('/sessions/999/signups')).rejects.toMatchObject({
     response: { status: 404 },
+  })
+})
+
+const signupsOf = async (sessionId: number) =>
+  (await api.get<Signup[]>(`/sessions/${sessionId}/signups`)).data
+
+test('aanmelden geeft een bevestigde plek zolang er plekken vrij zijn', async () => {
+  loginAs('m2')
+
+  const { data } = await api.post<Signup>('/sessions/1/signups')
+
+  expect(data).toMatchObject({ sessionId: 1, memberId: 'm2', isConfirmed: true })
+})
+
+test('aanmelden voor een volle avond komt achteraan op de wachtlijst', async () => {
+  loginAs('m2')
+  await api.delete('/sessions/3/signups/me')
+
+  const { data } = await api.post<Signup>('/sessions/3/signups')
+
+  expect(data.isConfirmed).toBe(false)
+  const waiting = (await signupsOf(3)).filter((signup) => !signup.isConfirmed)
+  expect(waiting.map((signup) => signup.memberId)).toEqual(['m6', 'm2'])
+})
+
+test('bij afmelden gaat de vrije plek naar de eerste wachtende', async () => {
+  loginAs('m3')
+
+  await api.delete('/sessions/3/signups/me')
+
+  const signups = await signupsOf(3)
+  expect(signups.filter((s) => s.isConfirmed).map((s) => s.memberId)).toEqual([
+    'm4',
+    'm5',
+    'm1',
+    'm6',
+  ])
+  expect(signups.filter((s) => !s.isConfirmed).map((s) => s.memberId)).toEqual(['m2'])
+})
+
+test('afmelden van de wachtlijst schuift niemand door', async () => {
+  loginAs('m6')
+
+  await api.delete('/sessions/3/signups/me')
+
+  const waiting = (await signupsOf(3)).filter((signup) => !signup.isConfirmed)
+  expect(waiting.map((signup) => signup.memberId)).toEqual(['m2'])
+})
+
+test('aanmelden en afmelden vragen om in te loggen', async () => {
+  await expect(api.post('/sessions/1/signups')).rejects.toMatchObject({ response: { status: 401 } })
+  await expect(api.delete('/sessions/3/signups/me')).rejects.toMatchObject({
+    response: { status: 401 },
   })
 })

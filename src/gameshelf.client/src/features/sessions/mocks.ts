@@ -2,6 +2,7 @@ import { addDays, format, subHours } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import type { HttpHandler } from 'msw'
 import type { Signup } from '../../types'
+import { getCurrentMember } from '../auth/mocks'
 
 export type Session = {
   id: number
@@ -130,6 +131,47 @@ export const sessionsHandlers: HttpHandler[] = [
         .filter((s) => s.sessionId === sessionId)
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id),
     )
+  }),
+
+  // Aanmelden: een bevestigde plek zolang er plekken vrij zijn, anders achteraan op de wachtlijst
+  http.post('/api/sessions/:id/signups', ({ request, params }) => {
+    const me = getCurrentMember(request)
+    if (!me) return HttpResponse.json({ message: 'Log in om je aan te melden.' }, { status: 401 })
+    const session = sessions.find((s) => s.id === Number(params.id))
+    if (!session) {
+      return HttpResponse.json({ message: 'Deze spelavond bestaat niet.' }, { status: 404 })
+    }
+    const created: Signup = {
+      id: Math.max(0, ...signups.map((s) => s.id)) + 1,
+      sessionId: session.id,
+      memberId: me.id,
+      isConfirmed: toSessionDto(session).registered < session.capacity,
+      createdAt: new Date().toISOString(),
+    }
+    signups.push(created)
+    return HttpResponse.json(created, { status: 201 })
+  }),
+
+  // Afmelden: een vrijgekomen plek gaat naar wie het langst op de wachtlijst staat
+  http.delete('/api/sessions/:id/signups/me', ({ request, params }) => {
+    const me = getCurrentMember(request)
+    if (!me) return HttpResponse.json({ message: 'Log in om je af te melden.' }, { status: 401 })
+    const sessionId = Number(params.id)
+    const index = signups.findIndex((s) => s.sessionId === sessionId && s.memberId === me.id)
+    if (index === -1) {
+      return HttpResponse.json(
+        { message: 'Je bent niet aangemeld voor deze spelavond.' },
+        { status: 404 },
+      )
+    }
+    const [removed] = signups.splice(index, 1)
+    if (removed.isConfirmed) {
+      const firstWaiting = signups
+        .filter((s) => s.sessionId === sessionId && !s.isConfirmed)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id)[0]
+      if (firstWaiting) firstWaiting.isConfirmed = true
+    }
+    return new HttpResponse(null, { status: 204 })
   }),
 
   // GET all sessions

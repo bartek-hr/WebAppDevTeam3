@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { Signup } from '../../types'
 import type { Session } from './mocks'
@@ -26,5 +26,26 @@ export function useSignups(sessionId: number) {
   return useQuery({
     queryKey: ['sessions', sessionId, 'signups'],
     queryFn: async () => (await api.get<Signup[]>(`/sessions/${sessionId}/signups`)).data,
+  })
+}
+
+// De server bepaalt of het een bevestigde plek of de wachtlijst wordt
+export function useSignUp() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (sessionId: number) =>
+      (await api.post<Signup>(`/sessions/${sessionId}/signups`)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+  })
+}
+
+// Eigen aanmelding intrekken; daarna kan iemand van de wachtlijst doorschuiven
+export function useCancelSignup() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (sessionId: number) => {
+      await api.delete(`/sessions/${sessionId}/signups/me`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
   })
 }
