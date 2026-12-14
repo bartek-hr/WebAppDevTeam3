@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using GameShelf.Server.Data;
+using GameShelf.Server.Features.Auth;
 using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Mvc;
@@ -25,6 +26,7 @@ builder.Services.AddControllers()
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
 // Features (registreer hier nieuwe services uit Features/<Domein>/)
+builder.Services.AddGameShelfAuth(builder.Configuration);
 builder.Services.AddScoped<IWishlistService, WishlistService>();
 
 // CORS & OpenAPI
@@ -58,15 +60,18 @@ app.UseHttpsRedirection();
 
 app.UseCors();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+app.MapControllers().RequireAuthorization();
 
 // Een onbekende /api-route is een 404, niet de React-app
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 
 // Alles wat geen /api-route is, gaat naar de React-app
 app.MapFallbackToFile("/index.html");
+
+await AuthRoleSeeder.TryEnsureRolesAsync(app.Services, app.Logger);
 
 app.Run();
 
