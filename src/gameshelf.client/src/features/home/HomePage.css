@@ -1,0 +1,35 @@
+.home-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.home-card__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+.home-card__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.home-card__item {
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.home-card__item--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.home-card__item + .home-card__item {
+  border-top: 1px solid var(--color-border);
+}
+.home-card__strong {
+  font-weight: 600;
+}
