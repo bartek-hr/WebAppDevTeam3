@@ -258,6 +258,31 @@ test.each([
   expect(error.response?.data).toEqual({ message })
 })
 
+test('bod geplaatst via /wishlists verschijnt ook in GET /api/offers', async () => {
+  const user = userEvent.setup()
+  renderRoutes(routes, '/wishlists?member=m3')
+
+  const catanCard = (await screen.findByText('Catan')).closest('article')!
+  await user.click(within(catanCard).getByRole('button', { name: 'Bod doen' }))
+
+  const picker = await screen.findByRole('combobox', { name: 'Welke game vraag je terug?' })
+  await user.type(picker, 'azul')
+  await user.click(screen.getByRole('option', { name: /Azul/ }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Bod doen' }))
+
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  const { data } = await api.get<Array<{ wishlistItemId: number; offeredById: string }>>('/offers')
+  expect(data).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        wishlistItemId: 5,
+        offeredById: 'm1',
+      }),
+    ]),
+  )
+})
+
 test('toont een lege lijst', async () => {
   server.use(http.get('/api/wishlist', () => HttpResponse.json([])))
   renderRoutes(routes, '/wishlists')
