@@ -39,6 +39,11 @@ Open daarna http://localhost:5173. Met `VITE_USE_MOCKS=true` in `.env.developmen
 (profiel `https`). De backend start de Vite dev-server vanzelf (SpaProxy). Calls naar `/api/...`
 worden doorgestuurd naar de backend. De API-documentatie staat op https://localhost:7264/scalar.
 
+**Database:** de backend gebruikt SQL Server LocalDB (database `GameShelf`, zie
+`appsettings.Development.json`). Maak of werk de database bij met `dotnet ef database update` in
+`src/GameShelf.Server`. Na een wijziging in `Models/` maak je een nieuwe migratie met
+`dotnet ef migrations add <Naam> -o Data/Migrations`.
+
 ## Handige commando's (in `src/gameshelf.client`)
 
 | Commando         | Wat het doet                               |
