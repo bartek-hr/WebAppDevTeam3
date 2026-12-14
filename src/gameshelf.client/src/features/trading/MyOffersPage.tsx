@@ -14,7 +14,7 @@ import {
   useRejectOffer,
   type OfferOverview,
 } from './api'
-import { OFFER_VALIDITY_DAYS, offerValidUntil } from './tradingRules'
+import { offerValidUntil } from './tradingRules'
 import './MyOffersPage.css'
 
 type Direction = 'received' | 'sent'
@@ -26,26 +26,23 @@ const statuses: Record<OfferStatus, { label: string; variant: string }> = {
   Cancelled: { label: 'Geannuleerd', variant: 'secondary' },
 }
 
-const sections: Record<Direction, { title: string; description: string; empty: string }> = {
+const sections: Record<Direction, { title: string; empty: string }> = {
   received: {
     title: 'Ontvangen biedingen',
-    description: 'Andere leden bieden je een game van je verlanglijst aan.',
     empty: 'Je hebt nog geen biedingen ontvangen.',
   },
   sent: {
     title: 'Verstuurde biedingen',
-    description: 'Je biedt een game aan van de verlanglijst van een ander lid.',
     empty: 'Je hebt nog geen biedingen verstuurd.',
   },
 }
 
 // Open biedingen zijn geldig of verlopen; de andere statussen zijn afgesloten
 function validityOf(offer: OfferOverview) {
-  if (offer.status !== 'Open')
-    return { state: 'closed', label: 'Afgesloten', until: 'geldigheid t/m' }
+  if (offer.status !== 'Open') return { state: 'closed', label: 'Afgesloten' }
   return offer.isValid
-    ? { state: 'valid', label: 'Geldig', until: 't/m' }
-    : { state: 'expired', label: 'Verlopen', until: 'geldig t/m' }
+    ? { state: 'valid', label: 'Geldig' }
+    : { state: 'expired', label: 'Verlopen' }
 }
 
 function TradeSide({
@@ -63,15 +60,13 @@ function TradeSide({
     <div className={`my-offers__side my-offers__side--${incoming ? 'in' : 'out'}`}>
       <dt>{label}</dt>
       <dd>
-        <Link to={`/catalogue/${game.id}`} className="my-offers__game">
-          {game.title}
-        </Link>
+        <span className="my-offers__game-line">
+          <Link to={`/catalogue/${game.id}`} className="my-offers__game">
+            {game.title}
+          </Link>
+          {fulfilled && <span className="badge badge--success">Vervuld</span>}
+        </span>
         <span className="my-offers__edition">{formatEdition(game)}</span>
-        {fulfilled && (
-          <span className="badge badge--success my-offers__fulfilled">
-            Verlanglijstitem vervuld
-          </span>
-        )}
       </dd>
     </div>
   )
@@ -121,71 +116,62 @@ function OfferRow({ offer, direction }: { offer: OfferOverview; direction: Direc
         />
       </dl>
 
-      <dl className="my-offers__terms">
-        <div>
-          <dt>Verstuurd op</dt>
-          <dd>
-            <time dateTime={offer.createdOn}>
-              {format(parseISO(offer.createdOn), 'dd-MM-yyyy')}
+      <div className="my-offers__terms">
+        <div className="my-offers__validity">
+          <span className={`my-offers__state my-offers__state--${validity.state}`}>
+            {validity.label}
+          </span>
+          <span className="my-offers__until">
+            t/m{' '}
+            <time dateTime={format(validUntil, 'yyyy-MM-dd')}>
+              {format(validUntil, 'dd-MM-yyyy')}
             </time>
-          </dd>
+          </span>
         </div>
-        <div>
-          <dt>Geldigheid</dt>
-          <dd>
-            <span className={`my-offers__state my-offers__state--${validity.state}`}>
-              {validity.label}
-            </span>
-            <span className="my-offers__until">
-              {validity.until}{' '}
-              <time dateTime={format(validUntil, 'yyyy-MM-dd')}>
-                {format(validUntil, 'dd-MM-yyyy')}
-              </time>
-            </span>
-          </dd>
+        <div className="my-offers__sent-on">
+          Verstuurd{' '}
+          <time dateTime={offer.createdOn}>{format(parseISO(offer.createdOn), 'dd-MM-yyyy')}</time>
         </div>
-      </dl>
+      </div>
 
       {(offer.status === 'Open' || actionError) && (
         <div className="my-offers__actions">
           {offer.status === 'Open' &&
             (received ? (
-              <>
-                <div className="cluster">
-                  <button
-                    type="button"
-                    className="btn btn--success btn--sm"
-                    disabled={isBusy || acceptBlockReason !== null}
-                    aria-describedby={acceptBlockReason ? acceptHintId : undefined}
-                    onClick={() => {
-                      reject.reset()
-                      accept.mutate(offer.id)
-                    }}
-                  >
-                    <CheckIcon />
-                    {accept.isPending ? 'Bezig met accepteren…' : 'Accepteren'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--outline-danger btn--sm"
-                    disabled={isBusy}
-                    onClick={() => {
-                      accept.reset()
-                      reject.mutate(offer.id)
-                    }}
-                  >
-                    <XIcon />
-                    {reject.isPending ? 'Bezig met afwijzen…' : 'Afwijzen'}
-                  </button>
-                </div>
+              <div className="my-offers__action-row">
+                <button
+                  type="button"
+                  className="btn btn--success btn--sm"
+                  disabled={isBusy || acceptBlockReason !== null}
+                  aria-describedby={acceptBlockReason ? acceptHintId : undefined}
+                  onClick={() => {
+                    reject.reset()
+                    accept.mutate(offer.id)
+                  }}
+                >
+                  <CheckIcon />
+                  {accept.isPending ? 'Bezig met accepteren…' : 'Accepteren'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--outline-danger btn--sm"
+                  disabled={isBusy}
+                  onClick={() => {
+                    accept.reset()
+                    reject.mutate(offer.id)
+                  }}
+                >
+                  <XIcon />
+                  {reject.isPending ? 'Bezig met afwijzen…' : 'Afwijzen'}
+                </button>
                 {acceptBlockReason && (
-                  <p id={acceptHintId} className="my-offers__action-hint">
+                  <span id={acceptHintId} className="my-offers__action-hint">
                     {acceptBlockReason}
-                  </p>
+                  </span>
                 )}
-              </>
+              </div>
             ) : (
-              <div className="cluster">
+              <div className="my-offers__action-row">
                 <button
                   type="button"
                   className="btn btn--outline-secondary btn--sm"
@@ -218,7 +204,6 @@ function OfferSection({ offers, direction }: { offers: OfferOverview[]; directio
         <h2 id={headingId} className="my-offers__section-title">
           {section.title} <span className="my-offers__count">({offers.length})</span>
         </h2>
-        <p className="my-offers__section-description">{section.description}</p>
       </div>
       {offers.length === 0 ? (
         <Alert variant="neutral">{section.empty}</Alert>
@@ -241,13 +226,8 @@ export default function MyOffersPage() {
 
   return (
     <div className="my-offers">
-      <div className="my-offers__intro">
-        <h1 className="my-offers__title">Mijn biedingen</h1>
-        <p className="my-offers__lead">
-          Een open bod is {OFFER_VALIDITY_DAYS} dagen geldig, tot en met de vermelde datum.
-          Ontvangen biedingen kun je accepteren of afwijzen; verstuurde biedingen kun je annuleren
-          zolang ze open zijn.
-        </p>
+      <div className="page-header my-offers__header">
+        <h1>Mijn biedingen</h1>
       </div>
       {isPending ? (
         <PageSpinner />

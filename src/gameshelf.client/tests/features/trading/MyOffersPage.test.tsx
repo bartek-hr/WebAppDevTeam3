@@ -109,7 +109,7 @@ test('accepteren vervult het verlanglijstitem en ververst offers-, wishlist- en 
   await waitFor(() => {
     expect(within(validReceived).getByText('Geaccepteerd')).toBeInTheDocument()
   })
-  expect(within(validReceived).getByText('Verlanglijstitem vervuld')).toBeInTheDocument()
+  expect(within(validReceived).getByText('Vervuld')).toBeInTheDocument()
   expect(within(validReceived).queryByRole('button', { name: 'Accepteren' })).not.toBeInTheDocument()
   expect(within(validReceived).queryByRole('button', { name: 'Afwijzen' })).not.toBeInTheDocument()
 

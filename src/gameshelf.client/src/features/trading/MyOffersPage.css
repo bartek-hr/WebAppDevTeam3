@@ -1,49 +1,26 @@
 /*
- * Mijn biedingen: per richting één lijst waarin elk bod een ruil is.
- * Het ruilblok is het enige opvallende onderdeel; blauw markeert wat jij krijgt,
- * grijs wat jij weggeeft. Al het andere blijft rustig.
+ * Mijn biedingen: compacte lijst per richting waarin elk bod een ruil is.
+ * Blauw markeert wat jij krijgt, grijs wat jij weggeeft.
  */
 .my-offers {
-  --offers-lead-width: 68ch;
   --offers-side-rule: 3px;
-  --offers-swap-size: 1.25rem;
-  --offers-party-width: 12rem;
-  --offers-terms-width: 10.5rem;
+  --offers-swap-size: 1.1rem;
+  --offers-party-width: 10.5rem;
+  --offers-terms-width: 11.5rem;
   --offers-swap-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h15l-4-4M20 16H5l4 4'/%3E%3C/svg%3E");
 }
 
-/* ---------- Paginakop ---------- */
-
-.my-offers__intro {
-  margin-bottom: var(--space-4);
-}
-
-.my-offers__title {
-  margin-bottom: var(--space-1);
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.my-offers__lead {
-  max-width: var(--offers-lead-width);
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+.my-offers__header {
+  margin-bottom: var(--space-3);
 }
 
 /* ---------- Secties ---------- */
 
 .my-offers__section + .my-offers__section {
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
 }
 
 .my-offers__section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-3);
-  row-gap: var(--space-1);
   margin-bottom: var(--space-2);
 }
 
@@ -60,12 +37,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.my-offers__section-description {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
 /* Eén paneel per richting, biedingen gescheiden door een lijn */
 .my-offers__ledger {
   margin: 0;
@@ -73,7 +44,7 @@
   list-style: none;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
 }
 
 .my-offers__ledger > li + li {
@@ -88,8 +59,8 @@
     'party'
     'exchange'
     'terms';
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: var(--space-2);
+  padding: 0.625rem 0.875rem;
 }
 
 .my-offers__offer dl,
@@ -99,8 +70,9 @@
 
 .my-offers__offer dt {
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  font-weight: 400;
+  font-size: var(--font-size-xs, 0.75rem);
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 /* Tegenpartij en status */
@@ -110,16 +82,16 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .my-offers__party-name {
   min-width: 0;
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 600;
-  line-height: var(--line-height);
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
@@ -138,7 +110,7 @@
   justify-self: start;
   width: var(--offers-swap-size);
   height: var(--offers-swap-size);
-  margin-inline-start: var(--space-3);
+  margin-inline-start: var(--space-2);
   background-color: var(--color-text-muted);
   mask: var(--offers-swap-icon) center / contain no-repeat;
   rotate: 90deg;
@@ -147,12 +119,12 @@
 .my-offers__side {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0.15rem;
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: 0.375rem 0.625rem;
   background-color: var(--color-bg);
   border-left: var(--offers-side-rule) solid var(--color-border-strong);
-  border-radius: 0 var(--radius) var(--radius) 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .my-offers__side:first-child {
@@ -175,30 +147,39 @@
   overflow-wrap: anywhere;
 }
 
+.my-offers__game-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .my-offers__game {
   font-weight: 600;
+  line-height: 1.25;
 }
 
 .my-offers__edition {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-}
-
-.my-offers__fulfilled {
-  margin-top: var(--space-1);
+  line-height: 1.25;
 }
 
 /* Datum en geldigheid */
 .my-offers__terms {
   grid-area: terms;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
 }
 
-.my-offers__terms dd {
+.my-offers__validity {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
 }
 
 .my-offers__terms time {
@@ -222,7 +203,8 @@
   color: var(--color-text-muted);
 }
 
-.my-offers__until {
+.my-offers__until,
+.my-offers__sent-on {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -231,12 +213,18 @@
 .my-offers__actions {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   grid-column: 1 / -1;
 }
 
+.my-offers__action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .my-offers__action-hint {
-  margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -263,13 +251,6 @@
   .my-offers__side {
     align-self: stretch;
   }
-
-  .my-offers__terms {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: var(--space-5);
-    row-gap: var(--space-2);
-  }
 }
 
 /* ---------- Laptop: tegenpartij, ruil en termijn in drie kolommen ---------- */
@@ -278,20 +259,21 @@
   .my-offers__offer {
     grid-template-columns: var(--offers-party-width) minmax(0, 1fr) var(--offers-terms-width);
     grid-template-areas: 'party exchange terms';
-    column-gap: var(--space-4);
-    align-items: start;
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
+    align-items: center;
   }
 
   .my-offers__party {
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
-    gap: var(--space-1);
+    gap: 0.25rem;
   }
 
   .my-offers__terms {
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0.2rem;
   }
 
   .my-offers__actions {
