@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { Session } from './mocks'
+import './SessionDetailPage.css'
 
 export default function SessionFormPage() {
   const { id } = useParams<{ id: string }>()

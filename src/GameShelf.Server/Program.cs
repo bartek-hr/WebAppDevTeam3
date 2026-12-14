@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using GameShelf.Server.Data;
+using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -23,8 +24,8 @@ builder.Services.AddControllers()
 // Database
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
-
 // Features (registreer hier nieuwe services uit Features/<Domein>/)
+builder.Services.AddScoped<IWishlistService, WishlistService>();
 
 // CORS & OpenAPI
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
