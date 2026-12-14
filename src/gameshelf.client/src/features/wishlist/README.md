@@ -22,7 +22,7 @@ Die integratie en de koppeling met #19 zijn uitgesteld, niet nagebootst.
 
 ## Verificatie
 
-`npx vitest run src/features/wishlist/WishlistsPage.test.tsx` controleert via de echte
+`npx vitest run tests/features/wishlist/WishlistsPage.test.tsx` controleert via de echte
 query-hooks en MSW de lijst, gecombineerde filters, heropenen van URL-filters,
 profielnavigatie, ontbrekende resultaten, lege data en fouten/herstel van beide queries.
 Dit zijn DOM-journeytests, geen bewijs voor de volledige browserlayout.

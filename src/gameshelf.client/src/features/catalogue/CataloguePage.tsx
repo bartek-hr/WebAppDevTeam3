@@ -1,9 +1,9 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { getErrorMessage } from '../../api/errors'
-import Alert from '../../components/Alert'
-import GameCard from '../../components/GameCard'
-import { PlusIcon } from '../../components/icons'
-import PageSpinner from '../../components/PageSpinner'
+import Alert from '../../components/ui/Alert'
+import GameCard from '../../components/games/GameCard'
+import { PlusIcon } from '../../components/ui/Icons'
+import PageSpinner from '../../components/ui/PageSpinner'
 import { useGames } from './api'
 
 const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8]

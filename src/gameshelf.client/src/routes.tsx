@@ -1,6 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom'
-import Layout from './components/Layout'
-import NotFoundPage from './components/NotFoundPage'
+import Layout from './components/layout/Layout'
+import NotFoundPage from './components/layout/NotFoundPage'
 import ProtectedRoute from './features/auth/ProtectedRoute'
 import LoginPage from './features/auth/LoginPage'
 import RegisterPage from './features/auth/RegisterPage'
