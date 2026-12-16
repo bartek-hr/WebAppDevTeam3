@@ -3,11 +3,11 @@ using System.Security.Claims;
 using System.Text;
 using GameShelf.Server.Data;
 using GameShelf.Server.Models;
+using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -114,8 +114,7 @@ public static class AuthRoleSeeder
         try
         {
             await using var scope = services.CreateAsyncScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-            if (dbContext.Database.IsRelational() && !await dbContext.Database.CanConnectAsync())
+            if (!await scope.ServiceProvider.GetRequiredService<ISeedRepository>().CanConnectAsync())
             {
                 logger.LogWarning("Database is niet bereikbaar bij het opstarten; rollen zijn nog niet aangemaakt.");
                 return;

@@ -1,6 +1,7 @@
 using GameShelf.Server.Data;
 using GameShelf.Server.Features.Auth;
 using GameShelf.Server.Models;
+using GameShelf.Server.Repositories;
 using GameShelf.Server.Tests.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,8 @@ namespace GameShelf.Server.Tests.Infrastructure;
 public class DevSeederTests
 {
     private static async Task SeedAsync(IServiceProvider services) => await DevSeeder.SeedAsync(
-        services.GetRequiredService<GameShelfDbContext>(),
+        services.GetRequiredService<ISeedRepository>(),
+        services.GetRequiredService<IGameRepository>(),
         services.GetRequiredService<UserManager<Member>>(),
         services.GetRequiredService<RoleManager<IdentityRole>>());
 

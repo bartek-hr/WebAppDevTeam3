@@ -31,10 +31,11 @@ builder.Services.AddControllers()
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
 
-// Repositories: database access for the services
+// Repositories: the only classes that use GameShelfDbContext
 builder.Services.AddScoped<ICollectionRecordRepository, CollectionRecordRepository>();
 builder.Services.AddScoped<IGameRepository, GameRepository>();
 builder.Services.AddScoped<IMemberRepository, MemberRepository>();
+builder.Services.AddScoped<ISeedRepository, SeedRepository>();
 builder.Services.AddScoped<IShelfRepository, ShelfRepository>();
 builder.Services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
 
