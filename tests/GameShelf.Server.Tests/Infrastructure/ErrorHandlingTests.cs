@@ -2,10 +2,9 @@ using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Http.Json;
 using GameShelf.Server.Shared;
+using GameShelf.Server.Tests.Features;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace GameShelf.Server.Tests.Infrastructure;
 
@@ -24,13 +23,10 @@ public class TestErrorsController : ControllerBase
     public IActionResult Validate(Input input) => Ok(input);
 }
 
-public class ErrorHandlingTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+// AuthTestFactory gebruikt een in-memory database, zodat het opstarten de echte LocalDB niet vult
+public class ErrorHandlingTests(AuthTestFactory factory) : IClassFixture<AuthTestFactory>
 {
-    private readonly HttpClient _client = factory
-        .WithWebHostBuilder(host => host.ConfigureServices(services =>
-            services.AddControllers().AddApplicationPart(typeof(TestErrorsController).Assembly)))
-        .CreateClient();
+    private readonly HttpClient _client = factory.CreateClient();
 
     private static async Task<string?> MessageOf(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ApiError>())?.Message;

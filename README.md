@@ -46,6 +46,13 @@ worden doorgestuurd naar de backend. De API-documentatie staat op https://localh
 `src/GameShelf.Server`. Na een wijziging in `Models/` maak je een nieuwe migratie met
 `dotnet ef migrations add <Naam> -o Data/Migrations`.
 
+**Demodata:** in Development vult de backend de database bij het opstarten met demodata
+(`Data/DevSeeder.cs`): leden, catalogus, collecties, planken, uitleendozen, een volle spelavond en
+verlanglijsten met biedingen. Dat gebeurt eenmalig: bestaan de demoleden al, dan verandert er niets.
+Wil je verse data met nieuwe datums, verwijder dan de database met `dotnet ef database drop` en maak
+hem opnieuw aan. Alle demoleden (bijv. `sanne`, bestuur, en `daan`) gebruiken het wachtwoord uit
+`DevSeeder.DemoPassword`.
+
 ## Handige commando's (in `src/gameshelf.client`)
 
 | Commando         | Wat het doet                               |
