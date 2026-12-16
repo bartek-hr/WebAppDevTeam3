@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using GameShelf.Server.Data;
 using GameShelf.Server.Features.Auth;
+using GameShelf.Server.Features.Catalogue;
 using GameShelf.Server.Features.Collection;
 using GameShelf.Server.Features.Members;
 using GameShelf.Server.Features.Shelves;
@@ -31,6 +32,7 @@ builder.Services.AddDbContext<GameShelfDbContext>(options =>
 
 // Features (registreer hier nieuwe services uit Features/<Domein>/)
 builder.Services.AddGameShelfAuth(builder.Configuration);
+builder.Services.AddScoped<ICatalogueService, CatalogueService>();
 builder.Services.AddScoped<ICollectionService, CollectionService>();
 builder.Services.AddScoped<IShelvesService, ShelvesService>();
 builder.Services.AddScoped<IMembersService, MembersService>();
