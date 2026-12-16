@@ -10,7 +10,7 @@ in [docs/TAAKVERDELING.md](docs/TAAKVERDELING.md).
 GameShelf.sln
 ├── src/
 │   ├── gameshelf.client/        React + TypeScript (Vite) frontend (features per domein)
-│   └── GameShelf.Server/        ASP.NET Core Web API (.NET 10) — Shared/, Data/, Models/, Features/
+│   └── GameShelf.Server/        ASP.NET Core Web API (.NET 10) — Shared/, Data/, Models/, Repositories/, Features/
 ├── tests/
 │   └── GameShelf.Server.Tests/  xUnit-tests voor de backend (Infrastructure/ en Features/)
 └── docs/                        casus en taakverdeling
