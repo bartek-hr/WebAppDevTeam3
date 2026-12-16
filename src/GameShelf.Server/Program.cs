@@ -5,6 +5,7 @@ using GameShelf.Server.Features.Collection;
 using GameShelf.Server.Features.Members;
 using GameShelf.Server.Features.Shelves;
 using GameShelf.Server.Features.Wishlist;
+using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,13 @@ builder.Services.AddControllers()
 // Database
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
+
+// Repositories: database access for the services
+builder.Services.AddScoped<ICollectionRecordRepository, CollectionRecordRepository>();
+builder.Services.AddScoped<IGameRepository, GameRepository>();
+builder.Services.AddScoped<IMemberRepository, MemberRepository>();
+builder.Services.AddScoped<IShelfRepository, ShelfRepository>();
+builder.Services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
 
 // Features (registreer hier nieuwe services uit Features/<Domein>/)
 builder.Services.AddGameShelfAuth(builder.Configuration);
