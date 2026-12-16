@@ -35,7 +35,7 @@ public class DevSeederTests
     }
 
     [Fact]
-    public async Task Seeding_twice_adds_nothing_and_keeps_own_data()
+    public async Task Seeding_twice_adds_nothing_and_does_not_restore_deleted_data()
     {
         using var factory = new AuthTestFactory();
         await using var scope = factory.Services.CreateAsyncScope();
@@ -43,6 +43,9 @@ public class DevSeederTests
 
         await SeedAsync(scope.ServiceProvider);
         db.Games.Add(new Game { Title = "Eigen game", Publisher = "Zelf", ReleaseYear = 2026 });
+        db.CollectionRecords.Remove(await db.CollectionRecords.FirstAsync(r => r.Status == RecordStatus.InProgress));
+        db.Shelves.Remove(await db.Shelves.FirstAsync());
+        db.WishlistItems.Remove(await db.WishlistItems.FirstAsync(w => w.Offers.Count == 0));
         await db.SaveChangesAsync();
         var members = await db.Users.CountAsync();
         var games = await db.Games.CountAsync();
@@ -52,6 +55,7 @@ public class DevSeederTests
         var loans = await db.Loans.CountAsync();
         var signups = await db.Signups.CountAsync();
         var offers = await db.Offers.CountAsync();
+        var wishes = await db.WishlistItems.CountAsync();
 
         await SeedAsync(scope.ServiceProvider);
 
@@ -63,6 +67,7 @@ public class DevSeederTests
         Assert.Equal(loans, await db.Loans.CountAsync());
         Assert.Equal(signups, await db.Signups.CountAsync());
         Assert.Equal(offers, await db.Offers.CountAsync());
+        Assert.Equal(wishes, await db.WishlistItems.CountAsync());
     }
 
     [Fact]

@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Data;
 
-// Vult de database in Development met test- en demodata. Idempotent: elke start voegt alleen toe
-// wat nog ontbreekt, dus bestaande en zelf aangemaakte gegevens blijven staan.
+// Vult de database in Development eenmalig met test- en demodata. Bestaat er al een demolid, dan
+// gebeurt er niets: aangepaste en verwijderde gegevens blijven zoals ze zijn.
 public static class DevSeeder
 {
     // Alle demoleden loggen hiermee in. Alleen voor lokale ontwikkeling en de demo.
@@ -89,10 +89,13 @@ public static class DevSeeder
             if (!db.Database.IsRelational() || !await db.Database.CanConnectAsync())
                 return;
 
+            // Alles of niets: na een half gelukte poging zou de volgende start het seeden overslaan
+            await using var transaction = await db.Database.BeginTransactionAsync();
             await SeedAsync(
                 db,
                 scope.ServiceProvider.GetRequiredService<UserManager<Member>>(),
                 scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
+            await transaction.CommitAsync();
         }
         catch (Exception ex)
         {
@@ -106,6 +109,12 @@ public static class DevSeeder
         RoleManager<IdentityRole> roleManager)
     {
         await AuthRoleSeeder.EnsureRolesAsync(roleManager);
+        foreach (var (userName, _) in Members)
+        {
+            if (await userManager.FindByNameAsync(userName) is not null)
+                return;
+        }
+
         await SeedMembersAsync(userManager);
         await SeedGamesAsync(db);
         await SeedCollectionsAsync(db);
@@ -119,9 +128,6 @@ public static class DevSeeder
     {
         foreach (var (userName, isCommittee) in Members)
         {
-            if (await userManager.FindByNameAsync(userName) is not null)
-                continue;
-
             var member = new Member
             {
                 UserName = userName,
@@ -347,7 +353,8 @@ public static class DevSeeder
     }
 
     private static Task<Dictionary<string, string>> MemberIdsAsync(GameShelfDbContext db) =>
-        db.Users.Where(u => u.UserName != null).ToDictionaryAsync(u => u.UserName!, u => u.Id);
+        db.Users.Where(u => u.UserName != null)
+            .ToDictionaryAsync(u => u.UserName!, u => u.Id, StringComparer.OrdinalIgnoreCase);
 
     private static async Task<Dictionary<(string Title, string Publisher), Game>> GamesAsync(GameShelfDbContext db) =>
         (await db.Games.ToListAsync())
