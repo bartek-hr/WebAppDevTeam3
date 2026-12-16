@@ -1,7 +1,6 @@
-using GameShelf.Server.Data;
 using GameShelf.Server.Models;
+using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
-using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Features.Shelves;
 
@@ -17,17 +16,18 @@ public interface IShelvesService
     Task<ServiceResult> RemoveRecordAsync(int shelfId, int recordId, string callerId, CancellationToken cancellationToken = default);
 }
 
-public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
+public sealed class ShelvesService(
+    IShelfRepository shelfRepository,
+    ICollectionRecordRepository recordRepository,
+    IMemberRepository memberRepository) : IShelvesService
 {
     public async Task<ServiceResult<List<ShelfDto>>> GetOwnShelvesAsync(
         string callerId,
         CancellationToken cancellationToken = default)
     {
-        var shelves = await QueryShelfDtosAsync(
-            db.Shelves.AsNoTracking().Where(s => s.OwnerId == callerId),
-            cancellationToken);
+        var shelves = await shelfRepository.GetVisibleByOwnerAsync(callerId, callerId, cancellationToken);
 
-        return ServiceResult<List<ShelfDto>>.Ok(shelves);
+        return ServiceResult<List<ShelfDto>>.Ok(shelves.Select(s => s.ToShelfDto()).ToList());
     }
 
     public async Task<ServiceResult<List<ShelfDto>>> GetMemberShelvesAsync(
@@ -35,15 +35,12 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
         string callerId,
         CancellationToken cancellationToken = default)
     {
-        var memberExists = await db.Users.AnyAsync(m => m.Id == memberId, cancellationToken);
-        if (!memberExists)
+        if (!await memberRepository.ExistsAsync(memberId, cancellationToken))
             return ServiceResult<List<ShelfDto>>.NotFound("Lid niet gevonden.");
 
-        var shelves = await QueryShelfDtosAsync(
-            db.Shelves.AsNoTracking().Where(s => s.OwnerId == memberId && (s.IsPublic || s.OwnerId == callerId)),
-            cancellationToken);
+        var shelves = await shelfRepository.GetVisibleByOwnerAsync(memberId, callerId, cancellationToken);
 
-        return ServiceResult<List<ShelfDto>>.Ok(shelves);
+        return ServiceResult<List<ShelfDto>>.Ok(shelves.Select(s => s.ToShelfDto()).ToList());
     }
 
     public async Task<ServiceResult<ShelfDetailDto>> GetByIdAsync(
@@ -51,13 +48,7 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
         string callerId,
         CancellationToken cancellationToken = default)
     {
-        var shelf = await db.Shelves
-            .AsNoTracking()
-            .Include(s => s.Records)
-            .ThenInclude(r => r.Game)
-            .FirstOrDefaultAsync(
-                s => s.Id == shelfId && (s.OwnerId == callerId || s.IsPublic),
-                cancellationToken);
+        var shelf = await shelfRepository.GetVisibleWithGamesAsync(shelfId, callerId, cancellationToken);
 
         if (shelf is null)
             return ServiceResult<ShelfDetailDto>.NotFound("Plank niet gevonden.");
@@ -78,11 +69,9 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
             IsPublic = request.IsPublic,
         };
 
-        db.Shelves.Add(shelf);
-        await db.SaveChangesAsync(cancellationToken);
+        await shelfRepository.AddAsync(shelf, cancellationToken);
 
-        var dto = new ShelfDto(shelf.Id, shelf.OwnerId, shelf.Name, shelf.Description, shelf.IsPublic, []);
-        return ServiceResult<ShelfDto>.Created(dto, $"/api/shelves/{shelf.Id}");
+        return ServiceResult<ShelfDto>.Created(shelf.ToShelfDto(), $"/api/shelves/{shelf.Id}");
     }
 
     public async Task<ServiceResult<ShelfDto>> UpdateAsync(
@@ -91,9 +80,7 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
         SaveShelfRequest request,
         CancellationToken cancellationToken = default)
     {
-        var shelf = await db.Shelves
-            .Include(s => s.Records)
-            .FirstOrDefaultAsync(s => s.Id == shelfId && s.OwnerId == callerId, cancellationToken);
+        var shelf = await shelfRepository.FindOwnedAsync(shelfId, callerId, cancellationToken);
 
         if (shelf is null)
             return ServiceResult<ShelfDto>.NotFound("Plank niet gevonden.");
@@ -102,7 +89,7 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
         shelf.Description = (request.Description ?? string.Empty).Trim();
         shelf.IsPublic = request.IsPublic;
 
-        await db.SaveChangesAsync(cancellationToken);
+        await shelfRepository.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<ShelfDto>.Ok(shelf.ToShelfDto());
     }
@@ -112,17 +99,12 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
         string callerId,
         CancellationToken cancellationToken = default)
     {
-        var shelf = await db.Shelves
-            .Include(s => s.Records)
-            .FirstOrDefaultAsync(s => s.Id == shelfId && s.OwnerId == callerId, cancellationToken);
+        var shelf = await shelfRepository.FindOwnedAsync(shelfId, callerId, cancellationToken);
 
         if (shelf is null)
             return ServiceResult.NotFound("Plank niet gevonden.");
 
-        // Koppelingen expliciet leegmaken zodat ze zowel op SQL Server als in EF InMemory verdwijnen
-        shelf.Records.Clear();
-        db.Shelves.Remove(shelf);
-        await db.SaveChangesAsync(cancellationToken);
+        await shelfRepository.DeleteAsync(shelf, cancellationToken);
 
         return ServiceResult.NoContent();
     }
@@ -133,15 +115,12 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
         string callerId,
         CancellationToken cancellationToken = default)
     {
-        var shelf = await db.Shelves
-            .Include(s => s.Records)
-            .FirstOrDefaultAsync(s => s.Id == shelfId && s.OwnerId == callerId, cancellationToken);
+        var shelf = await shelfRepository.FindOwnedAsync(shelfId, callerId, cancellationToken);
 
         if (shelf is null)
             return ServiceResult<ShelfDto>.NotFound("Plank niet gevonden.");
 
-        var record = await db.CollectionRecords
-            .FirstOrDefaultAsync(r => r.Id == recordId && r.OwnerId == callerId, cancellationToken);
+        var record = await recordRepository.FindOwnedAsync(recordId, callerId, cancellationToken);
 
         if (record is null)
             return ServiceResult<ShelfDto>.BadRequest("Kies een game uit je eigen collectie.");
@@ -150,7 +129,7 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
             return ServiceResult<ShelfDto>.Conflict("Deze game staat al op de plank.");
 
         shelf.Records.Add(record);
-        await db.SaveChangesAsync(cancellationToken);
+        await shelfRepository.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<ShelfDto>.Ok(shelf.ToShelfDto());
     }
@@ -161,9 +140,7 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
         string callerId,
         CancellationToken cancellationToken = default)
     {
-        var shelf = await db.Shelves
-            .Include(s => s.Records)
-            .FirstOrDefaultAsync(s => s.Id == shelfId && s.OwnerId == callerId, cancellationToken);
+        var shelf = await shelfRepository.FindOwnedAsync(shelfId, callerId, cancellationToken);
 
         if (shelf is null)
             return ServiceResult.NotFound("Plank niet gevonden.");
@@ -173,30 +150,8 @@ public sealed class ShelvesService(GameShelfDbContext db) : IShelvesService
             return ServiceResult.NotFound("Game staat niet op deze plank.");
 
         shelf.Records.Remove(record);
-        await db.SaveChangesAsync(cancellationToken);
+        await shelfRepository.SaveChangesAsync(cancellationToken);
 
         return ServiceResult.NoContent();
-    }
-
-    private static async Task<List<ShelfDto>> QueryShelfDtosAsync(
-        IQueryable<Shelf> query,
-        CancellationToken cancellationToken)
-    {
-        var shelves = await query
-            .OrderBy(s => s.Id)
-            .Select(s => new
-            {
-                s.Id,
-                s.OwnerId,
-                s.Name,
-                s.Description,
-                s.IsPublic,
-                RecordIds = s.Records.OrderBy(r => r.Id).Select(r => r.Id).ToList(),
-            })
-            .ToListAsync(cancellationToken);
-
-        return shelves
-            .Select(s => new ShelfDto(s.Id, s.OwnerId, s.Name, s.Description, s.IsPublic, s.RecordIds))
-            .ToList();
     }
 }

@@ -1,7 +1,6 @@
-using GameShelf.Server.Data;
 using GameShelf.Server.Models;
+using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
-using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Features.Collection;
 
@@ -33,7 +32,10 @@ public interface ICollectionService
         CancellationToken cancellationToken = default);
 }
 
-public sealed class CollectionService(GameShelfDbContext db) : ICollectionService
+public sealed class CollectionService(
+    ICollectionRecordRepository recordRepository,
+    IGameRepository gameRepository,
+    IShelfRepository shelfRepository) : ICollectionService
 {
     public const int MaxInProgress = 3;
     public const int MinRating = 1;
@@ -44,12 +46,7 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         string ownerId,
         CancellationToken cancellationToken = default)
     {
-        var records = await db.CollectionRecords
-            .AsNoTracking()
-            .Include(record => record.Game)
-            .Where(record => record.OwnerId == ownerId)
-            .OrderBy(record => record.Id)
-            .ToListAsync(cancellationToken);
+        var records = await recordRepository.GetByOwnerAsync(ownerId, cancellationToken);
 
         return records.Select(record => record.ToDto()).ToList();
     }
@@ -59,17 +56,11 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         AddCollectionRequest request,
         CancellationToken cancellationToken = default)
     {
-        var game = await db.Games
-            .AsNoTracking()
-            .FirstOrDefaultAsync(g => g.Id == request.GameId, cancellationToken);
+        var game = await gameRepository.GetByIdAsync(request.GameId, cancellationToken);
         if (game is null)
             return ServiceResult<CollectionRecordDto>.BadRequest("Kies een bestaande game.");
 
-        var alreadyOwned = await db.CollectionRecords
-            .AnyAsync(
-                record => record.OwnerId == ownerId && record.GameId == request.GameId,
-                cancellationToken);
-        if (alreadyOwned)
+        if (await recordRepository.OwnsGameAsync(ownerId, request.GameId, cancellationToken))
             return ServiceResult<CollectionRecordDto>.Conflict("Deze game staat al in je collectie.");
 
         var record = new CollectionRecord
@@ -80,15 +71,8 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
             Plays = 0,
         };
 
-        db.CollectionRecords.Add(record);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
+        if (!await recordRepository.TryAddAsync(record, cancellationToken))
             return ServiceResult<CollectionRecordDto>.Conflict("Deze game staat al in je collectie.");
-        }
 
         return ServiceResult<CollectionRecordDto>.Created(
             record.ToDto(game),
@@ -101,11 +85,7 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         UpdateCollectionRecordRequest request,
         CancellationToken cancellationToken = default)
     {
-        var record = await db.CollectionRecords
-            .Include(r => r.Game)
-            .FirstOrDefaultAsync(
-                r => r.Id == recordId && r.OwnerId == ownerId,
-                cancellationToken);
+        var record = await recordRepository.FindOwnedAsync(recordId, ownerId, cancellationToken);
         if (record is null)
             return ServiceResult<CollectionRecordDto>.NotFound("Record niet gevonden.");
 
@@ -148,10 +128,8 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         // Clubregel uit de casus: maximaal 3 campagnes tegelijk bezig
         if (effectiveStatus == RecordStatus.InProgress)
         {
-            var otherInProgressCount = await db.CollectionRecords
-                .CountAsync(
-                    r => r.OwnerId == ownerId && r.Id != record.Id && r.Status == RecordStatus.InProgress,
-                    cancellationToken);
+            var otherInProgressCount = await recordRepository.CountOtherInProgressAsync(
+                ownerId, record.Id, cancellationToken);
             if (otherInProgressCount >= MaxInProgress)
             {
                 return ServiceResult<CollectionRecordDto>.BadRequest(
@@ -164,7 +142,7 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         record.Rating = request.Rating;
         record.Note = string.IsNullOrEmpty(trimmedNote) ? null : trimmedNote;
 
-        await db.SaveChangesAsync(cancellationToken);
+        await recordRepository.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<CollectionRecordDto>.Ok(record.ToDto());
     }
@@ -174,18 +152,11 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         int recordId,
         CancellationToken cancellationToken = default)
     {
-        var record = await db.CollectionRecords
-            .Include(r => r.Shelves)
-            .FirstOrDefaultAsync(
-                r => r.Id == recordId && r.OwnerId == ownerId,
-                cancellationToken);
+        var record = await recordRepository.FindOwnedAsync(recordId, ownerId, cancellationToken);
         if (record is null)
             return ServiceResult.NotFound("Record niet gevonden.");
 
-        // Expliciet leegmaken zodat het record zowel in SQL Server als EF InMemory van elke plank verdwijnt
-        record.Shelves.Clear();
-        db.CollectionRecords.Remove(record);
-        await db.SaveChangesAsync(cancellationToken);
+        await recordRepository.DeleteAsync(record, cancellationToken);
 
         return ServiceResult.NoContent();
     }
@@ -195,17 +166,10 @@ public sealed class CollectionService(GameShelfDbContext db) : ICollectionServic
         int recordId,
         CancellationToken cancellationToken = default)
     {
-        var ownsRecord = await db.CollectionRecords
-            .AnyAsync(r => r.Id == recordId && r.OwnerId == ownerId, cancellationToken);
-        if (!ownsRecord)
+        if (!await recordRepository.IsOwnedAsync(recordId, ownerId, cancellationToken))
             return ServiceResult<IReadOnlyList<ShelfSummaryDto>>.NotFound("Record niet gevonden.");
 
-        var shelves = await db.Shelves
-            .AsNoTracking()
-            .Include(shelf => shelf.Records)
-            .Where(shelf => shelf.OwnerId == ownerId && shelf.Records.Any(record => record.Id == recordId))
-            .OrderBy(shelf => shelf.Id)
-            .ToListAsync(cancellationToken);
+        var shelves = await shelfRepository.GetByRecordAsync(recordId, ownerId, cancellationToken);
 
         return ServiceResult<IReadOnlyList<ShelfSummaryDto>>.Ok(
             shelves.Select(shelf => shelf.ToSummaryDto()).ToList());
