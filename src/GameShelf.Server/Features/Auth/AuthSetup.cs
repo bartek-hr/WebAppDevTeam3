@@ -169,6 +169,8 @@ public static class AuthServiceCollectionExtensions
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<GameShelfDbContext>()
             .AddSignInManager();
+        // After AddIdentityCore, so that it replaces the default hasher (PBKDF2)
+        services.AddScoped<IPasswordHasher<Member>, BcryptPasswordHasher>();
 
         // JWT-configuratie eenmalig binden en valideren zodat tekenen en verifiëren altijd exact dezelfde instellingen gebruiken
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
