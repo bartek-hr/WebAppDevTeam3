@@ -4,7 +4,6 @@ using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Models;
 using GameShelf.Server.Repositories;
 using Microsoft.EntityFrameworkCore;
-using Xunit;
 
 namespace GameShelf.Server.Tests.Features;
 
