@@ -208,6 +208,28 @@ public class AuthTests
         Assert.False(string.IsNullOrWhiteSpace(error?.Message));
     }
 
+    [Theory]
+    [InlineData("a", 72, HttpStatusCode.Created)]
+    [InlineData("a", 73, HttpStatusCode.BadRequest)]
+    [InlineData("é", 36, HttpStatusCode.Created)]
+    [InlineData("é", 37, HttpStatusCode.BadRequest)]
+    public async Task Register_accepts_passwords_up_to_72_bytes(string letter, int count, HttpStatusCode expected)
+    {
+        using var factory = new AuthTestFactory();
+        using var client = CreateClient(factory);
+
+        var response = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            userName = "alice_01",
+            email = "alice@example.com",
+            password = string.Concat(Enumerable.Repeat(letter, count)),
+        });
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.BadRequest)
+            Assert.StartsWith("Wachtwoord is te lang", (await response.Content.ReadFromJsonAsync<ApiError>())?.Message);
+    }
+
     [Fact]
     public async Task Login_succeeds_with_username_and_with_email_case_insensitive()
     {
