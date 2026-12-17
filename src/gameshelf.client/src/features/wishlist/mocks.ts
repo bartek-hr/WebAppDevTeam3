@@ -1,9 +1,9 @@
-
 import { http, HttpResponse, type HttpHandler } from 'msw'
-import { getCurrentMember } from '../auth/mocks'
-import { wishlistsPreviewItems } from './wishlistsPreviewData'
+import type { WishlistItem } from '../../types'
+import { getCurrentMember, members } from '../auth/mocks'
 import { games } from '../catalogue/mocks'
 
+// Same shape as the backend: only the id and title of the game
 interface WishlistItemDto {
   id: number
   ownerId: string
@@ -21,18 +21,71 @@ interface WishlistRequestDto {
   note?: string | null
 }
 
-// Shared mock data
-export const wishlistItems: WishlistItemDto[] =
-  wishlistsPreviewItems.map((item) => ({
-    id: item.id,
-    ownerId: item.ownerId,
-    ownerName: item.ownerId,
-    gameId: item.game.id,
-    gameName: item.game.title,
-    priority: item.priority,
-    note: item.note ?? null,
-    isFulfilled: item.isFulfilled,
-  }))
+// Eigenaar: Bartosz. Gedeelde nep-endpoints en seed-items voor verlanglijsten (alleen actief als VITE_USE_MOCKS=true).
+const seedWishlistItems = (): WishlistItem[] => [
+  {
+    id: 1,
+    ownerId: 'm1',
+    game: games[1],
+    priority: 1,
+    note: 'Voor onze volgende campagne.',
+    isFulfilled: false,
+  },
+  {
+    id: 2,
+    ownerId: 'm1',
+    game: games[14],
+    priority: 2,
+    isFulfilled: true,
+  },
+  {
+    id: 3,
+    ownerId: 'm2',
+    game: games[8],
+    priority: 1,
+    note: 'Liefst met Nederlandstalige spelregels.',
+    isFulfilled: false,
+  },
+  {
+    id: 4,
+    ownerId: 'm2',
+    game: games[2],
+    priority: 2,
+    isFulfilled: true,
+  },
+  {
+    id: 5,
+    ownerId: 'm3',
+    game: games[0],
+    priority: 1,
+    isFulfilled: false,
+  },
+  {
+    id: 6,
+    ownerId: 'm4',
+    game: games[8],
+    priority: 1,
+    isFulfilled: false,
+  },
+]
+
+export const wishlistItems: WishlistItem[] = seedWishlistItems()
+
+// Zet de verlanglijst-items terug naar de seed, zodat tests niet van elkaars volgorde afhangen
+export function resetWishlistMocks() {
+  wishlistItems.splice(0, wishlistItems.length, ...seedWishlistItems())
+}
+
+const toDto = (item: WishlistItem): WishlistItemDto => ({
+  id: item.id,
+  ownerId: item.ownerId,
+  ownerName: members.find((member) => member.id === item.ownerId)?.userName ?? item.ownerId,
+  gameId: item.game.id,
+  gameName: item.game.title,
+  priority: item.priority,
+  note: item.note ?? null,
+  isFulfilled: item.isFulfilled,
+})
 
 function getMember(request: Request) {
   return getCurrentMember(request) as
@@ -79,7 +132,7 @@ export const wishlistHandlers: HttpHandler[] = [
       (item) => item.ownerId === member.id,
     )
 
-    return HttpResponse.json(result)
+    return HttpResponse.json(result.map(toDto))
   }),
 
   // GET: /api/wishlist
@@ -97,7 +150,7 @@ export const wishlistHandlers: HttpHandler[] = [
 
     if (gameId) {
       result = result.filter(
-        (item) => item.gameId === Number(gameId),
+        (item) => item.game.id === Number(gameId),
       )
     }
 
@@ -107,7 +160,7 @@ export const wishlistHandlers: HttpHandler[] = [
       )
     }
 
-    return HttpResponse.json(result)
+    return HttpResponse.json(result.map(toDto))
   }),
 
   // GET: /api/wishlist/:id
@@ -126,7 +179,7 @@ export const wishlistHandlers: HttpHandler[] = [
       )
     }
 
-    return HttpResponse.json(item)
+    return HttpResponse.json(toDto(item))
   }),
 
   // POST: /api/wishlist
@@ -158,20 +211,18 @@ export const wishlistHandlers: HttpHandler[] = [
 
     const game = games.find((game) => game.id === dto.gameId)!
 
-    const newItem: WishlistItemDto = {
+    const newItem: WishlistItem = {
       id: Math.max(0, ...wishlistItems.map((item) => item.id)) + 1,
       ownerId: member.id,
-      ownerName: member.userName ?? member.id,
-      gameId: dto.gameId,
-      gameName: game.title,
+      game,
       priority: dto.priority,
-      note: dto.note ?? null,
+      note: dto.note ?? undefined,
       isFulfilled: false,
     }
 
     wishlistItems.push(newItem)
 
-    return HttpResponse.json(newItem, { status: 201 })
+    return HttpResponse.json(toDto(newItem), { status: 201 })
   }),
 
   // PUT: /api/wishlist/:id
@@ -227,13 +278,12 @@ export const wishlistHandlers: HttpHandler[] = [
 
     wishlistItems[index] = {
       ...item,
-      gameId: dto.gameId,
-      gameName: game.title,
+      game,
       priority: dto.priority,
-      note: dto.note ?? null,
+      note: dto.note ?? undefined,
     }
 
-    return HttpResponse.json(wishlistItems[index])
+    return HttpResponse.json(toDto(wishlistItems[index]))
   }),
 
   // DELETE: /api/wishlist/:id

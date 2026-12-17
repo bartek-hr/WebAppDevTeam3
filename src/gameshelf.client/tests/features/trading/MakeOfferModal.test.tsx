@@ -5,6 +5,7 @@ import type { WishlistItem } from '@/types'
 import { games } from '@/features/catalogue/mocks'
 import MakeOfferModal from '@/features/trading/MakeOfferModal'
 import { offers, resetTradingMocks } from '@/features/trading/mocks'
+import { resetWishlistMocks } from '@/features/wishlist/mocks'
 
 // Er zijn nog geen verlanglijst-mocks, dus een eigen item: noor (m3) zoekt Wingspan
 const wishlistItem: WishlistItem = {
@@ -22,6 +23,7 @@ function renderModal(item: WishlistItem, onClose = vi.fn()) {
 }
 
 beforeEach(() => {
+  resetWishlistMocks()
   resetTradingMocks()
   loginAs('m2')
 })
