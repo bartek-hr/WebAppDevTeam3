@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using GameShelf.Server.Models;
 
 namespace GameShelf.Server.Features.Auth;
 
@@ -33,3 +34,12 @@ public sealed record LoginRequest(
 
     [Required(ErrorMessage = "Vul je wachtwoord in.")]
     string? Password);
+
+internal static class AuthMappings
+{
+    public static MemberDto ToDto(this Member member, bool isCommittee) => new(
+        member.Id,
+        member.UserName ?? string.Empty,
+        member.Email ?? string.Empty,
+        isCommittee);
+}

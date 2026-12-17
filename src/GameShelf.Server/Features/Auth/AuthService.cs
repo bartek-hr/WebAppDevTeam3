@@ -60,7 +60,7 @@ public sealed class AuthService(
         var isCommittee = roles.Contains(AuthRoles.Committee, StringComparer.OrdinalIgnoreCase);
         var token = tokenGenerator.GenerateToken(member, roles);
 
-        return ServiceResult<AuthResponseDto>.Created(new AuthResponseDto(token, ToMemberDto(member, isCommittee)));
+        return ServiceResult<AuthResponseDto>.Created(new AuthResponseDto(token, member.ToDto(isCommittee)));
     }
 
     public async Task<ServiceResult<AuthResponseDto>> LoginAsync(LoginRequest request)
@@ -80,7 +80,7 @@ public sealed class AuthService(
         var isCommittee = roles.Contains(AuthRoles.Committee, StringComparer.OrdinalIgnoreCase);
         var token = tokenGenerator.GenerateToken(member, roles);
 
-        return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto(token, ToMemberDto(member, isCommittee)));
+        return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto(token, member.ToDto(isCommittee)));
     }
 
     public async Task<ServiceResult<MemberDto>> GetCurrentMemberAsync(string? memberId)
@@ -93,11 +93,8 @@ public sealed class AuthService(
             return ServiceResult<MemberDto>.Unauthorized();
 
         var isCommittee = await userManager.IsInRoleAsync(member, AuthRoles.Committee);
-        return ServiceResult<MemberDto>.Ok(ToMemberDto(member, isCommittee));
+        return ServiceResult<MemberDto>.Ok(member.ToDto(isCommittee));
     }
-
-    private static MemberDto ToMemberDto(Member member, bool isCommittee) =>
-        new(member.Id, member.UserName ?? string.Empty, member.Email ?? string.Empty, isCommittee);
 
     private static ServiceResult<AuthResponseDto> MapCreateFailure(IEnumerable<IdentityError> errors)
     {
