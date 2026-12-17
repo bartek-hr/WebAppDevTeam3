@@ -6,6 +6,7 @@ using GameShelf.Server.Features.Collection;
 using GameShelf.Server.Features.Lending;
 using GameShelf.Server.Features.Members;
 using GameShelf.Server.Features.Shelves;
+using GameShelf.Server.Features.Trading;
 using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
@@ -52,6 +53,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ILendingService, LendingService>();
 builder.Services.AddScoped<IShelvesService, ShelvesService>();
 builder.Services.AddScoped<IMembersService, MembersService>();
+builder.Services.AddScoped<ITradingService, TradingService>();
 builder.Services.AddScoped<IWishlistService, WishlistService>();
 
 // CORS & OpenAPI
