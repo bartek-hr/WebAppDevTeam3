@@ -11,7 +11,6 @@ function invalidateTradingQueries(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ['offers'] }),
     queryClient.invalidateQueries({ queryKey: ['wishlist'] }),
-    queryClient.invalidateQueries({ queryKey: ['wishlists-preview'] }),
   ])
 }
 

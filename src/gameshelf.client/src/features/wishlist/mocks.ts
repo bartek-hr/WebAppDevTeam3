@@ -2,18 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw'
 import type { WishlistItem } from '../../types'
 import { getCurrentMember, members } from '../auth/mocks'
 import { games } from '../catalogue/mocks'
-
-// Same shape as the backend: only the id and title of the game
-interface WishlistItemDto {
-  id: number
-  ownerId: string
-  ownerName: string
-  gameId: number
-  gameName: string
-  priority: number
-  note: string | null
-  isFulfilled: boolean
-}
+import type { WishlistItemDto } from './api'
 
 interface WishlistRequestDto {
   gameId: number

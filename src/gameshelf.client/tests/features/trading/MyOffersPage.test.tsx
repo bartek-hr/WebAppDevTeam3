@@ -1,17 +1,14 @@
-import { useQuery } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../server'
 import { loginAs, renderRoutes } from '../../utils'
-import { api } from '@/api/client'
-import type { WishlistItem } from '@/types'
 import { games } from '@/features/catalogue/mocks'
 import MyOffersPage from '@/features/trading/MyOffersPage'
 import { offers, resetTradingMocks } from '@/features/trading/mocks'
+import { useWishlists } from '@/features/wishlist/api'
 import { resetWishlistMocks, wishlistItems } from '@/features/wishlist/mocks'
-import { useWishlistsPreview } from '@/features/wishlist/wishlistsPreviewApi'
 
 beforeEach(() => {
   resetWishlistMocks()
@@ -72,22 +69,11 @@ test('toont eigen biedingen met richting, status, geldigheid en passende acties'
   ).not.toBeInTheDocument()
 })
 
-test('accepteren vervult het verlanglijstitem en ververst offers-, wishlist- en preview-queries', async () => {
+test('accepteren vervult het verlanglijstitem en ververst offers- en wishlist-queries', async () => {
   const user = userEvent.setup()
-  let previewFetchCount = 0
-  server.use(
-    http.get('/api/wishlists-preview', () => {
-      previewFetchCount += 1
-      return HttpResponse.json([])
-    }),
-  )
 
   function PageWithWishlistProbe() {
-    const wishlistQuery = useQuery({
-      queryKey: ['wishlist'],
-      queryFn: async () => (await api.get<WishlistItem[]>('/wishlist')).data,
-    })
-    useWishlistsPreview()
+    const wishlistQuery = useWishlists()
     const gloomhaven = wishlistQuery.data?.find((item) => item.id === 1)
     return (
       <>
@@ -103,7 +89,6 @@ test('accepteren vervult het verlanglijstitem en ververst offers-, wishlist- en 
 
   const validReceived = await findOfferArticle('Ontvangen biedingen (3)', 'Bod van daan')
   expect(screen.getByTestId('wishlist-item-1-status')).toHaveTextContent('open')
-  const previewFetchesBefore = previewFetchCount
 
   await user.click(within(validReceived).getByRole('button', { name: 'Accepteren' }))
 
@@ -120,7 +105,6 @@ test('accepteren vervult het verlanglijstitem en ververst offers-, wishlist- en 
   expect(wishlistItems.find((item) => item.id === 1)?.isFulfilled).toBe(true)
   await waitFor(() => {
     expect(screen.getByTestId('wishlist-item-1-status')).toHaveTextContent('vervuld')
-    expect(previewFetchCount).toBeGreaterThan(previewFetchesBefore)
   })
 
   // Het andere open bod op hetzelfde item laat zien dat het item al vervuld is
