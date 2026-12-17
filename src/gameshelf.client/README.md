@@ -1,23 +1,23 @@
 # gameshelf.client
 
-React + TypeScript frontend van GameShelf (Vite). Zie de [README in de root](../../README.md) voor
-het starten van het project en [docs/TAAKVERDELING.md](../../docs/TAAKVERDELING.md) voor wie wat bouwt.
+React + TypeScript frontend of GameShelf (Vite). See the [README in the root](../../README.md) for
+starting the project and [docs/TAAKVERDELING.md](../../docs/TAAKVERDELING.md) (in Dutch) for who builds what.
 
 ```text
 src/gameshelf.client/
 ├── src/
-│   ├── api/                 gedeelde axios-instantie (baseURL /api) en foutafhandeling
-│   ├── components/          herbruikbare componenten op categorie
+│   ├── api/                 shared axios instance (baseURL /api) and error handling
+│   ├── components/          reusable components by category
 │   │   ├── layout/          Layout, NavMenu, NotFoundPage
 │   │   ├── ui/              Alert, IconButton, Icons, Modal, PageSpinner
 │   │   └── games/           BoxImage, GameCard, GamePicker
-│   ├── features/<domein>/   pagina's, api.ts (React Query) en mocks.ts (MSW) per domein
-│   ├── mocks/               MSW-setup, verzamelt de handlers van alle features
-│   ├── styles/              eigen CSS-tokens en basisopmaak
-│   ├── types/index.ts       domeintypes volgens de casus
-│   ├── utils/               kleine hulpfuncties
-│   └── routes.tsx           alle routes
-└── tests/                   alle Vitest-tests + test-setup (spiegelt src/ en de backend-tests)
+│   ├── features/<domain>/   pages, api.ts (React Query) and mocks.ts (MSW) per domain
+│   ├── mocks/               MSW setup, collects the handlers of all features
+│   ├── styles/              our own CSS tokens and base styling
+│   ├── types/index.ts       domain types based on the case
+│   ├── utils/               small helper functions
+│   └── routes.tsx           all routes
+└── tests/                   all Vitest tests + test setup (mirrors src/ and the backend tests)
 ```
 
-Gebruik het padalias `@/` om vanuit `tests/` (of diepe mappen in `src/`) direct uit `src/` te importeren.
+Use the path alias `@/` to import directly from `src/` in `tests/` (or in deep folders in `src/`).
