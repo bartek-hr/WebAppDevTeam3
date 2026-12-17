@@ -83,8 +83,15 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
         if (userId is null)
             return Unauthorized();
 
-        var deleted = await wishlistService.DeleteAsync(id, userId);
-        return deleted ? NoContent() : NotFound();
+        try
+        {
+            var deleted = await wishlistService.DeleteAsync(id, userId);
+            return deleted ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new ApiError(ex.Message));
+        }
     }
 
     // GET: api/wishlist/1/can-receive-offers
