@@ -217,7 +217,7 @@ test('toont serverfout in de modal als een item intussen vervuld is', async () =
   await user.click(within(dialog).getByRole('button', { name: 'Bod doen' }))
 
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-    'Dit verlanglijst-item is al vervuld en neemt geen biedingen meer aan.',
+    'Dit item is al vervuld en neemt geen biedingen meer aan.',
   )
   expect(screen.getByRole('dialog')).toBeInTheDocument()
 })
@@ -233,19 +233,19 @@ test.each([
     name: 'ontbrekend item',
     itemId: 999,
     status: 404,
-    message: 'Dit verlanglijst-item bestaat niet.',
+    message: 'Dit verlanglijstitem bestaat niet.',
   },
   {
     name: 'eigen item',
     itemId: 1,
-    status: 400,
-    message: 'Je kunt geen bod doen op je eigen verlanglijst-item.',
+    status: 403,
+    message: 'Je kunt geen bod doen op je eigen verlanglijstitem.',
   },
   {
     name: 'vervuld item',
     itemId: 4,
     status: 400,
-    message: 'Dit verlanglijst-item is al vervuld en neemt geen biedingen meer aan.',
+    message: 'Dit item is al vervuld en neemt geen biedingen meer aan.',
   },
 ])('MSW weigert bod op $name met HTTP $status', async ({ itemId, status, message }) => {
   const error = await api
@@ -295,7 +295,7 @@ test('toont een lege lijst', async () => {
   ).toBeInTheDocument()
 })
 
-test.each(['/api/wishlist', '/api/members'])(
+test.each(['/api/wishlist', '/api/games', '/api/members'])(
   'meldt fouten van %s en herstelt',
   async (endpoint) => {
     server.use(

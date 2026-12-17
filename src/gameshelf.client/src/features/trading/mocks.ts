@@ -84,6 +84,11 @@ export function resetTradingMocks() {
 
 const toOfferDto = (offer: OfferRecord): Offer => ({ ...offer, isValid: isOfferValid(offer) })
 
+const offerNotFound = () => HttpResponse.json({ message: 'Dit bod bestaat niet.' }, { status: 404 })
+
+const wishlistItemNotFound = () =>
+  HttpResponse.json({ message: 'Dit verlanglijstitem bestaat niet.' }, { status: 404 })
+
 export const tradingHandlers: HttpHandler[] = [
   http.get('/api/offers', ({ request }) => {
     const me = getCurrentMember(request)
@@ -96,30 +101,30 @@ export const tradingHandlers: HttpHandler[] = [
       const owner = members.find((member) => member.id === wishlistItem.ownerId)
       const offeredBy = members.find((member) => member.id === offer.offeredById)
       if (!owner || !offeredBy) return []
-      return [{ ...toOfferDto(offer), wishlistItem, owner, offeredBy }]
+      return [{ ...toOfferDto(offer), wishlistItem: { ...wishlistItem }, owner, offeredBy }]
     })
     overview.sort((a, b) => b.createdOn.localeCompare(a.createdOn) || b.id - a.id)
     return HttpResponse.json(overview)
   }),
+
   http.post('/api/wishlist-items/:id/offers', async ({ request, params }) => {
     const me = getCurrentMember(request)
     if (!me) {
       return HttpResponse.json({ message: 'Log in om een bod te doen.' }, { status: 401 })
     }
-    const wishlistItemId = Number(params.id)
-    const wishlistItem = wishlistItems.find((item) => item.id === wishlistItemId)
+    const wishlistItem = wishlistItems.find((item) => item.id === Number(params.id))
     if (!wishlistItem) {
-      return HttpResponse.json({ message: 'Dit verlanglijst-item bestaat niet.' }, { status: 404 })
+      return wishlistItemNotFound()
     }
     if (wishlistItem.ownerId === me.id) {
       return HttpResponse.json(
-        { message: 'Je kunt geen bod doen op je eigen verlanglijst-item.' },
-        { status: 400 },
+        { message: 'Je kunt geen bod doen op je eigen verlanglijstitem.' },
+        { status: 403 },
       )
     }
     if (wishlistItem.isFulfilled) {
       return HttpResponse.json(
-        { message: 'Dit verlanglijst-item is al vervuld en neemt geen biedingen meer aan.' },
+        { message: 'Dit item is al vervuld en neemt geen biedingen meer aan.' },
         { status: 400 },
       )
     }
@@ -137,7 +142,7 @@ export const tradingHandlers: HttpHandler[] = [
     // Of de bieder de game bezit controleren we bewust niet: de club werkt op vertrouwen
     const created: OfferRecord = {
       id: Math.max(0, ...offers.map((offer) => offer.id)) + 1,
-      wishlistItemId,
+      wishlistItemId: wishlistItem.id,
       offeredById: me.id,
       askedGame,
       createdOn: format(new Date(), 'yyyy-MM-dd'),
@@ -145,5 +150,115 @@ export const tradingHandlers: HttpHandler[] = [
     }
     offers.push(created)
     return HttpResponse.json(toOfferDto(created), { status: 201 })
+  }),
+
+  http.post('/api/offers/:id/accept', ({ request, params }) => {
+    const me = getCurrentMember(request)
+    if (!me) {
+      return HttpResponse.json({ message: 'Log in om een bod te accepteren.' }, { status: 401 })
+    }
+    const offer = offers.find((o) => o.id === Number(params.id))
+    if (!offer) return offerNotFound()
+
+    const wishlistItem = wishlistItems.find((item) => item.id === offer.wishlistItemId)
+    if (!wishlistItem) return wishlistItemNotFound()
+
+    if (wishlistItem.ownerId !== me.id) {
+      return HttpResponse.json(
+        { message: 'Alleen de eigenaar van het verlanglijstitem kan een bod accepteren.' },
+        { status: 403 },
+      )
+    }
+    if (offer.status !== 'Open') {
+      return HttpResponse.json(
+        { message: 'Alleen een open bod kan worden geaccepteerd.' },
+        { status: 400 },
+      )
+    }
+    if (wishlistItem.isFulfilled) {
+      return HttpResponse.json(
+        { message: 'Dit verlanglijstitem is al vervuld.' },
+        { status: 400 },
+      )
+    }
+    if (!isOfferValid(offer)) {
+      return HttpResponse.json(
+        { message: 'Een verlopen bod kan niet worden geaccepteerd.' },
+        { status: 400 },
+      )
+    }
+
+    offer.status = 'Accepted'
+    wishlistItem.isFulfilled = true
+
+    // Annuleer alle andere open biedingen waarin dezelfde bieder dezelfde game aanbiedt
+    for (const other of offers) {
+      if (
+        other.id === offer.id ||
+        other.status !== 'Open' ||
+        other.offeredById !== offer.offeredById
+      ) {
+        continue
+      }
+      const otherItem = wishlistItems.find((item) => item.id === other.wishlistItemId)
+      if (otherItem && otherItem.game.id === wishlistItem.game.id) {
+        other.status = 'Cancelled'
+      }
+    }
+
+    return HttpResponse.json(toOfferDto(offer))
+  }),
+
+  http.post('/api/offers/:id/reject', ({ request, params }) => {
+    const me = getCurrentMember(request)
+    if (!me) {
+      return HttpResponse.json({ message: 'Log in om een bod af te wijzen.' }, { status: 401 })
+    }
+    const offer = offers.find((o) => o.id === Number(params.id))
+    if (!offer) return offerNotFound()
+
+    const wishlistItem = wishlistItems.find((item) => item.id === offer.wishlistItemId)
+    if (!wishlistItem) return wishlistItemNotFound()
+
+    if (wishlistItem.ownerId !== me.id) {
+      return HttpResponse.json(
+        { message: 'Alleen de eigenaar van het verlanglijstitem kan een bod afwijzen.' },
+        { status: 403 },
+      )
+    }
+    if (offer.status !== 'Open') {
+      return HttpResponse.json(
+        { message: 'Alleen een open bod kan worden afgewezen.' },
+        { status: 400 },
+      )
+    }
+
+    offer.status = 'Rejected'
+    return HttpResponse.json(toOfferDto(offer))
+  }),
+
+  http.post('/api/offers/:id/cancel', ({ request, params }) => {
+    const me = getCurrentMember(request)
+    if (!me) {
+      return HttpResponse.json({ message: 'Log in om een bod te annuleren.' }, { status: 401 })
+    }
+    const offer = offers.find((o) => o.id === Number(params.id))
+    if (!offer) return offerNotFound()
+
+    if (offer.offeredById !== me.id) {
+      return HttpResponse.json(
+        { message: 'Alleen de bieder kan dit bod annuleren.' },
+        { status: 403 },
+      )
+    }
+    if (offer.status !== 'Open') {
+      return HttpResponse.json(
+        { message: 'Alleen een open bod kan worden geannuleerd.' },
+        { status: 400 },
+      )
+    }
+
+    offer.status = 'Cancelled'
+    return HttpResponse.json(toOfferDto(offer))
   }),
 ]

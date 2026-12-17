@@ -2,8 +2,8 @@
 using GameShelf.Server.Data;
 using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Models;
+using GameShelf.Server.Repositories;
 using Microsoft.EntityFrameworkCore;
-using Xunit;
 
 namespace GameShelf.Server.Tests.Features;
 
@@ -19,7 +19,7 @@ public class WishlistTests
             .Options;
 
         _context = new GameShelfDbContext(options);
-        _service = new WishlistService(_context);
+        _service = new WishlistService(new WishlistItemRepository(_context), new GameRepository(_context));
     }
 
     private async Task SetupDatabase()
