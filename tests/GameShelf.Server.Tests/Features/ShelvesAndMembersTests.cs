@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using GameShelf.Server.Data;
 using GameShelf.Server.Features.Auth;
-using GameShelf.Server.Features.Members;
 using GameShelf.Server.Features.Shelves;
 using GameShelf.Server.Models;
 using GameShelf.Server.Shared;

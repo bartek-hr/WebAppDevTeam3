@@ -39,6 +39,9 @@ dotnet_separate_import_directive_groups = true
 dotnet_sort_system_directives_first = true
 file_header_template = unset
 
+# Unused usings give a warning in the build
+dotnet_diagnostic.IDE0005.severity = warning
+
 # this. and Me. preferences
 dotnet_style_qualification_for_event = false:silent
 dotnet_style_qualification_for_field = false:silent
@@ -387,3 +390,6 @@ dotnet_naming_style.s_camelcase.required_suffix =
 dotnet_naming_style.s_camelcase.word_separator = 
 dotnet_naming_style.s_camelcase.capitalization = camel_case
 
+# EF Core generates the migrations, sometimes with unused usings
+[**/Migrations/*.cs]
+dotnet_diagnostic.IDE0005.severity = none

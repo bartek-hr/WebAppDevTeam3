@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getErrorMessage } from '../../api/errors'
 import Alert from '../../components/ui/Alert'
@@ -6,13 +7,16 @@ import { ClockIcon, PeopleIcon } from '../../components/ui/Icons'
 import { formatEdition, formatPlayers, formatPlayingTime } from '../../utils/format'
 import PageSpinner from '../../components/ui/PageSpinner'
 import { useMembers } from '../auth/api'
-import { useWishlistsPreview } from './wishlistsPreviewApi'
+import { useAuth } from '../auth/useAuth'
+import MakeOfferModal from '../trading/MakeOfferModal'
+import { useWishlists } from './api'
 import './WishlistsPage.css'
 
-// #26: overzicht en filters; gedeelde mockdata en eigen verlanglijst volgen vanuit #25.
 export default function WishlistsPage() {
-  const itemsQuery = useWishlistsPreview()
+  const { member, isLoading: isAuthLoading } = useAuth()
+  const itemsQuery = useWishlists()
   const membersQuery = useMembers()
+  const [offerItemId, setOfferItemId] = useState<number | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q') ?? ''
   const memberId = searchParams.get('member') ?? ''
@@ -33,12 +37,14 @@ export default function WishlistsPage() {
   )
   const userNames = new Map(members.map((member) => [member.id, member.userName]))
   const items = itemsQuery.data ?? []
+  const activeOfferItem =
+    offerItemId === null ? null : (items.find((item) => item.id === offerItemId) ?? null)
   const search = query.trim().toLowerCase()
   const filtered = items
     .filter((item) => !search || item.game.title.toLowerCase().includes(search))
     .filter((item) => !memberId || item.ownerId === memberId)
     .sort((a, b) => a.priority - b.priority || a.id - b.id)
-  const isLoading = itemsQuery.isLoading || membersQuery.isLoading
+  const isLoading = itemsQuery.isLoading || membersQuery.isLoading || isAuthLoading
   const isError = itemsQuery.isError || membersQuery.isError
 
   return (
@@ -49,46 +55,29 @@ export default function WishlistsPage() {
           Mijn verlanglijst
         </Link>
       </div>
-      <p className="text-muted wishlists-page__intro">
-        Ontdek welke games de leden graag willen hebben.
-      </p>
-      <form
-        role="search"
-        className="wishlists-page__filters"
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <div className="wishlists-page__search">
-          <label className="field__label" htmlFor="wishlist-search">
-            Zoek op game
-          </label>
-          <input
-            id="wishlist-search"
-            type="search"
-            className="input"
-            placeholder="Bijvoorbeeld Wingspan"
-            value={query}
-            onChange={(event) => setFilter('q', event.target.value)}
-          />
-        </div>
-        <div>
-          <label className="field__label" htmlFor="wishlist-member">
-            Lid
-          </label>
-          <select
-            id="wishlist-member"
-            className="input"
-            value={memberId}
-            onChange={(event) => setFilter('member', event.target.value)}
-          >
-            <option value="">Alle leden</option>
-            {memberId && !userNames.has(memberId) && <option value={memberId}>Onbekend lid</option>}
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.userName}
-              </option>
-            ))}
-          </select>
-        </div>
+      <form role="search" className="filter-bar" onSubmit={(event) => event.preventDefault()}>
+        <input
+          type="search"
+          className="input filter-bar__search"
+          placeholder="Zoek op game"
+          aria-label="Zoek op game"
+          value={query}
+          onChange={(event) => setFilter('q', event.target.value)}
+        />
+        <select
+          className="input"
+          aria-label="Lid"
+          value={memberId}
+          onChange={(event) => setFilter('member', event.target.value)}
+        >
+          <option value="">Alle leden</option>
+          {memberId && !userNames.has(memberId) && <option value={memberId}>Onbekend lid</option>}
+          {members.map((member) => (
+            <option key={member.id} value={member.id}>
+              {member.userName}
+            </option>
+          ))}
+        </select>
       </form>
       {isLoading && <PageSpinner />}
       {isError && (
@@ -139,7 +128,7 @@ export default function WishlistsPage() {
               {filtered.map((item) => (
                 <article className="card wishlist-card" key={item.id}>
                   <div className="wishlist-card__heading">
-                    <BoxImage game={item.game} height={64} className="wishlist-card__image" />
+                    <BoxImage game={item.game} height={52} className="wishlist-card__image" />
                     <div className="wishlist-card__title-group">
                       <h2 className="wishlist-card__title">
                         <Link className="card__link" to={`/catalogue/${item.game.id}`}>
@@ -170,9 +159,22 @@ export default function WishlistsPage() {
                         {userNames.get(item.ownerId) ?? 'Onbekend lid'}
                       </Link>
                     </div>
-                    <div className="cluster cluster--tight">
+                    <div className="cluster">
                       <span className="badge badge--outline">Prioriteit {item.priority}</span>
-                      {item.isFulfilled && <span className="badge badge--success">Vervuld</span>}
+                      {item.isFulfilled ? (
+                        <span className="badge badge--success">Vervuld</span>
+                      ) : (
+                        member &&
+                        item.ownerId !== member.id && (
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            onClick={() => setOfferItemId(item.id)}
+                          >
+                            Bod doen
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
                 </article>
@@ -180,6 +182,9 @@ export default function WishlistsPage() {
             </div>
           )}
         </>
+      )}
+      {activeOfferItem && (
+        <MakeOfferModal wishlistItem={activeOfferItem} onClose={() => setOfferItemId(null)} />
       )}
     </div>
   )
