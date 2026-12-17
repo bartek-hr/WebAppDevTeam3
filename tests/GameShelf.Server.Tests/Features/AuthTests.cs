@@ -138,8 +138,19 @@ public class AuthTests
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
         var stored = await db.Users.SingleAsync(u => u.Id == auth.Member.Id);
-        Assert.False(string.IsNullOrWhiteSpace(stored.PasswordHash));
-        Assert.NotEqual(password, stored.PasswordHash);
+        Assert.StartsWith("$2a$", stored.PasswordHash);
+        Assert.True(BCrypt.Net.BCrypt.Verify(password, stored.PasswordHash));
+    }
+
+    [Fact]
+    public void Hash_from_before_bcrypt_is_rejected_without_an_error()
+    {
+        var member = new Member();
+        var oldHash = new PasswordHasher<Member>().HashPassword(member, "wachtwoord123");
+
+        var result = new BcryptPasswordHasher().VerifyHashedPassword(member, oldHash, "wachtwoord123");
+
+        Assert.Equal(PasswordVerificationResult.Failed, result);
     }
 
     [Fact]
