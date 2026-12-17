@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Repositories;
 
-// Get... returns read-only requests, Find... and GetPendingForBoxAsync return tracked requests that can be changed and saved
+// Get... returns read-only requests, Find... returns tracked requests that can be changed and saved
 public interface ILoanRequestRepository
 {
     // Requests a member made or received as box owner
@@ -12,7 +12,7 @@ public interface ILoanRequestRepository
     Task<LoanRequest?> FindByIdWithBoxAsync(int id, CancellationToken cancellationToken = default);
     Task<bool> HasPendingRequestAsync(int boxId, string requesterId, CancellationToken cancellationToken = default);
     // Pending requests for a box, optionally without one request
-    Task<List<LoanRequest>> GetPendingForBoxAsync(int boxId, int? excludeRequestId = null, CancellationToken cancellationToken = default);
+    Task<List<LoanRequest>> FindPendingForBoxAsync(int boxId, int? excludeRequestId = null, CancellationToken cancellationToken = default);
     // True when an approved request for the box has no loan yet
     Task<bool> HasApprovedAwaitingLoanAsync(int boxId, CancellationToken cancellationToken = default);
     Task AddAsync(LoanRequest request, CancellationToken cancellationToken = default);
@@ -41,7 +41,7 @@ public sealed class LoanRequestRepository(GameShelfDbContext db) : ILoanRequestR
                 && request.Status == LoanRequestStatus.Pending,
             cancellationToken);
 
-    public Task<List<LoanRequest>> GetPendingForBoxAsync(
+    public Task<List<LoanRequest>> FindPendingForBoxAsync(
         int boxId,
         int? excludeRequestId = null,
         CancellationToken cancellationToken = default)
