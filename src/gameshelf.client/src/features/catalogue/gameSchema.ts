@@ -3,7 +3,7 @@ import type { Game } from '../../types'
 
 const currentYear = new Date().getFullYear()
 
-// Validatie van een nieuwe game, gedeeld door het formulier en de mock-API
+// Validation of a new game, shared by the form and the mock API
 export const gameSchema = z
   .object({
     title: z.string().trim().min(1, 'Vul een titel in').max(200, 'Maximaal 200 tekens'),
@@ -40,7 +40,7 @@ export type NewGame = z.infer<typeof gameSchema>
 
 const normalize = (text: string) => text.trim().toLowerCase()
 
-// Dezelfde titel, uitgever en jaar is dezelfde doos. Een andere editie mag wel.
+// The same title, publisher and year is the same box. Another edition is allowed.
 export function findDuplicate(
   games: Game[],
   game: Pick<Game, 'title' | 'publisher' | 'releaseYear'>,
@@ -53,7 +53,7 @@ export function findDuplicate(
   )
 }
 
-// Alle edities (dozen) met deze titel
+// All editions (boxes) with this title
 export function findEditions(games: Game[], title: string) {
   return games.filter((g) => normalize(g.title) === normalize(title))
 }

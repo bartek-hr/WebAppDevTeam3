@@ -33,7 +33,7 @@ export function useDeleteBox() {
     mutationFn: async (id: number) => {
       await api.delete(`/boxes/${id}`)
     },
-    // Openstaande aanvragen op de doos worden afgewezen, dus die lijst verandert ook
+    // Pending requests for the box are rejected, so that list changes too
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['boxes'] }),
@@ -42,7 +42,7 @@ export function useDeleteBox() {
   })
 }
 
-// Mijn aanvragen en de aanvragen op mijn dozen in één lijst
+// My requests and the requests for my boxes in one list
 export function useLoanRequests() {
   return useQuery({
     queryKey: ['loan-requests'],
@@ -59,7 +59,7 @@ export function useRequestBox() {
   })
 }
 
-// Goedkeuren wijst ook de andere openstaande aanvragen op dezelfde doos af
+// Approving also rejects the other pending requests for the same box
 export function useApproveRequest() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -76,7 +76,7 @@ export function useRejectRequest() {
   })
 }
 
-// Leningen waarin ik de doos uitleen of leen
+// Loans in which I lend out or borrow the box
 export function useLoans() {
   return useQuery({
     queryKey: ['loans'],
@@ -84,7 +84,7 @@ export function useLoans() {
   })
 }
 
-// Alle lopende leningen van alle leden, alleen voor het bestuur
+// All active loans of all members, only for the committee
 export function useActiveLoans() {
   return useQuery({
     queryKey: ['loans', 'active'],
@@ -92,7 +92,7 @@ export function useActiveLoans() {
   })
 }
 
-// Starten en terugbrengen veranderen ook of de doos is uitgeleend (['loans'] dekt ook 'active')
+// Starting and returning also change whether the box is on loan (['loans'] also covers 'active')
 function invalidateLoansAndBoxes(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ['loans'] }),

@@ -34,7 +34,7 @@ describe('offerSchema', () => {
   })
 
   test('zonder gekozen game geeft een nette melding', () => {
-    // GamePicker geeft null door als er (nog) geen game gekozen is
+    // GamePicker passes null when no game has been chosen (yet)
     const result = offerSchema.safeParse({ askedGameId: null })
     expect(result.error?.issues[0].message).toBe('Kies de game die je terugvraagt')
   })

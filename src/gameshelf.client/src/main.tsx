@@ -10,7 +10,7 @@ import { router } from './routes'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Bij 4xx (bijv. 404) heeft opnieuw proberen geen zin
+      // With a 4xx (e.g. 404) there is no point in retrying
       retry: (failureCount, error) => failureCount < 2 && !isClientError(error),
     },
   },

@@ -3,7 +3,7 @@ import { api } from '../../api/client'
 import type { Game } from '../../types'
 import type { NewGame } from './gameSchema'
 
-// Voorbeeld van het patroon: per feature een api.ts met React Query hooks.
+// Example of the pattern: one api.ts with React Query hooks per feature.
 export function useGames() {
   return useQuery({
     queryKey: ['games'],

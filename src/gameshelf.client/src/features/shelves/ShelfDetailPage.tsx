@@ -14,7 +14,7 @@ import { useAddShelfRecord, useRemoveShelfRecord, useShelf } from './api'
 import ShelfVisibility from './ShelfVisibility'
 import './ShelfDetailPage.css'
 
-// Eigenaar: Joran (zie docs/TAAKVERDELING.md)
+// Owner: Joran (see docs/TAAKVERDELING.md)
 export default function ShelfDetailPage() {
   const { id } = useParams()
   const query = useShelf(Number(id))
@@ -73,7 +73,7 @@ export default function ShelfDetailPage() {
               await add.mutateAsync({ shelfId: shelf.id, recordId: Number(recordId) })
               setRecordId('')
             } catch {
-              /* Fout hieronder */
+              /* Error shown below */
             }
           }}
         >

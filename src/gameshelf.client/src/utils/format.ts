@@ -12,7 +12,7 @@ export function formatPlayingTime(minutes: number) {
   return rest === 0 ? `${hours} uur` : `${hours} uur ${rest} min`
 }
 
-// Een game is één editie, dus uitgever en jaar horen bij de naam
+// A game is one edition, so publisher and year belong with the name
 export function formatEdition({ publisher, releaseYear }: Pick<Game, 'publisher' | 'releaseYear'>) {
   return `${publisher}, ${releaseYear}`
 }

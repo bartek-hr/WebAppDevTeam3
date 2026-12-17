@@ -1,4 +1,4 @@
-// Gedeelde domeintypes voor GameShelf. Houd deze gelijk aan de DTO's van de backend.
+// Shared domain types for GameShelf. Keep these the same as the DTOs of the backend.
 
 export interface Member {
   id: string
@@ -7,7 +7,7 @@ export interface Member {
   isCommittee: boolean
 }
 
-// Catalogus: één game = één editie (NL en EN editie zijn twee games)
+// Catalogue: one game = one edition (the Dutch and English editions are two games)
 export interface Game {
   id: number
   title: string
@@ -20,7 +20,7 @@ export interface Game {
   boxImageUrl?: string
 }
 
-// Collecties en planken
+// Collections and shelves
 export type RecordStatus = 'NotPlayed' | 'InProgress' | 'Played'
 
 export interface CollectionRecord {
@@ -29,7 +29,7 @@ export interface CollectionRecord {
   game: Game
   status: RecordStatus
   plays: number
-  rating?: number // alleen bij status Played
+  rating?: number // only for status Played
   note?: string
 }
 
@@ -42,13 +42,13 @@ export interface Shelf {
   recordIds: number[]
 }
 
-// Uitlenen
+// Lending
 export interface Box {
   id: number
   ownerId: string
   game: Game
   condition: string
-  isOnLoan: boolean // berekend door de backend: er is een lening zonder returnedOn
+  isOnLoan: boolean // calculated by the backend: there is a loan without returnedOn
 }
 
 export type LoanRequestStatus = 'Pending' | 'Approved' | 'Rejected'
@@ -58,7 +58,7 @@ export interface LoanRequest {
   boxId: number
   requesterId: string
   status: LoanRequestStatus
-  createdOn: string // volgorde van binnenkomst en "aangevraagd op"
+  createdOn: string // order of arrival and "requested on"
 }
 
 export interface Loan {
@@ -69,10 +69,10 @@ export interface Loan {
   returnDate: string
   isExtended: boolean
   returnedOn?: string
-  isLate: boolean // berekend door de backend, nooit handmatig
+  isLate: boolean // calculated by the backend, never by hand
 }
 
-// Spelavonden
+// Game nights
 export interface GameSession {
   id: number
   hostId: string
@@ -92,7 +92,7 @@ export interface Signup {
   broughtGame?: Game
 }
 
-// Verlanglijst en ruilen
+// Wishlist and trading
 export interface WishlistItem {
   id: number
   ownerId: string
@@ -111,5 +111,5 @@ export interface Offer {
   askedGame: Game
   createdOn: string
   status: OfferStatus
-  isValid: boolean // berekend uit de geldigheidstermijn
+  isValid: boolean // calculated from the validity period
 }

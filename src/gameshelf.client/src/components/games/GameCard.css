@@ -1,9 +1,9 @@
-/* Kaart van een game: kleine titel, badges altijd onderaan de kaart (via .card__footer) */
+/* Card of a game: small title, badges always at the bottom of the card (through .card__footer) */
 .game-card__title {
   font-size: 1rem;
 }
 
-/* Knoppen of een status onder de badges */
+/* Buttons or a status below the badges */
 .game-card__actions {
   margin-top: var(--space-3);
 }

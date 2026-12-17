@@ -5,7 +5,7 @@ import type { Game } from '../../types'
 import { formatEdition, formatPlayers, formatPlayingTime } from '../../utils/format'
 import '../../components/ui/QuickViewModal.css'
 
-// Snel de details van een game bekijken zonder de pagina te verlaten
+// Quickly view the details of a game without leaving the page
 export default function GameQuickViewModal({ game, onClose }: { game: Game; onClose: () => void }) {
   return (
     <Modal title={game.title} onClose={onClose}>

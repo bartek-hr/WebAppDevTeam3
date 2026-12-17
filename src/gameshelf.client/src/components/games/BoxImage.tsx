@@ -5,11 +5,11 @@ import './BoxImage.css'
 interface BoxImageProps {
   game: Pick<Game, 'title' | 'boxImageUrl'>
   height?: number
-  // Extra classes, bijv. "card__img" in een kaart of "box-image--framed" (rand en ronde hoeken)
+  // Extra classes, e.g. "card__img" in a card or "box-image--framed" (border and rounded corners)
   className?: string
 }
 
-// Foto van de doos, of een placeholder als niemand een foto heeft
+// Photo of the box, or a placeholder when nobody has a photo
 export default function BoxImage({ game, height = 160, className }: BoxImageProps) {
   if (game.boxImageUrl) {
     return (

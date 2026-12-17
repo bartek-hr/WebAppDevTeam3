@@ -7,7 +7,7 @@ interface AuthCardProps {
   footer?: ReactNode
 }
 
-// Gedeelde opmaak voor inloggen en registreren (zonder navbar)
+// Shared layout for login and registration (without the navbar)
 export default function AuthCard({ title, children, footer }: AuthCardProps) {
   return (
     <div className="auth-card">

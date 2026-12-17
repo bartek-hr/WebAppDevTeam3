@@ -10,7 +10,7 @@ interface WishlistRequestDto {
   note?: string | null
 }
 
-// Eigenaar: Bartosz. Gedeelde nep-endpoints en seed-items voor verlanglijsten (alleen actief als VITE_USE_MOCKS=true).
+// Owner: Bartosz. Shared mock endpoints and seed items for wishlists (only active when VITE_USE_MOCKS=true).
 const seedWishlistItems = (): WishlistItem[] => [
   {
     id: 1,
@@ -60,7 +60,7 @@ const seedWishlistItems = (): WishlistItem[] => [
 
 export const wishlistItems: WishlistItem[] = seedWishlistItems()
 
-// Zet de verlanglijst-items terug naar de seed, zodat tests niet van elkaars volgorde afhangen
+// Resets the wishlist items to the seed, so that tests do not depend on each other's order
 export function resetWishlistMocks() {
   wishlistItems.splice(0, wishlistItems.length, ...seedWishlistItems())
 }

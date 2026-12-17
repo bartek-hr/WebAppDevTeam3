@@ -3,10 +3,10 @@ import { api } from '../../api/client'
 import type { Signup } from '../../types'
 import type { Session } from './mocks'
 
-// Alle sleutels beginnen met 'sessions': een actie die avonden of aanmeldingen wijzigt maakt
-// met queryKey ['sessions'] het overzicht, het detail en het dashboard in één keer ongeldig.
+// All keys start with 'sessions': an action that changes game nights or signups uses
+// queryKey ['sessions'] to invalidate the overview, the detail and the dashboard in one go.
 
-// Alle spelavonden; gedeeld door het overzicht en het dashboard
+// All game nights; shared by the overview and the dashboard
 export function useSessions() {
   return useQuery({
     queryKey: ['sessions'],
@@ -21,7 +21,7 @@ export function useSession(id: number) {
   })
 }
 
-// Aanmeldingen van één avond op volgorde van aanmelden: bevestigde plekken en de wachtlijst
+// Signups of one game night in order of signing up: confirmed spots and the waiting list
 export function useSignups(sessionId: number) {
   return useQuery({
     queryKey: ['sessions', sessionId, 'signups'],
@@ -29,7 +29,7 @@ export function useSignups(sessionId: number) {
   })
 }
 
-// De server bepaalt of het een bevestigde plek of de wachtlijst wordt
+// The server decides whether it becomes a confirmed spot or the waiting list
 export function useSignUp() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -39,7 +39,7 @@ export function useSignUp() {
   })
 }
 
-// Eigen aanmelding intrekken; daarna kan iemand van de wachtlijst doorschuiven
+// Withdraw your own signup; after that someone from the waiting list can move up
 export function useCancelSignup() {
   const queryClient = useQueryClient()
   return useMutation({

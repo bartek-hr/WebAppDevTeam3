@@ -1,4 +1,4 @@
-/* Melding midden op de pagina met ruimte erboven en eronder */
+/* Message in the middle of the page with space above and below it */
 .not-found-page {
   padding-block: var(--space-5);
   text-align: center;

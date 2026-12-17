@@ -9,14 +9,14 @@ import { useBoxes, useLoanRequests, useLoans } from '../lending/api'
 import { daysUntilReturn, formatDate, toDateString } from '../lending/lendingRules'
 import LoanDueText from '../lending/components/LoanDueText'
 import { LoanStatusBadge } from '../lending/components/StatusBadges'
-import '../lending/LendingPages.css' // LoanDueText gebruikt .lending-danger
+import '../lending/LendingPages.css' // LoanDueText uses .lending-danger
 import { useSessions } from '../sessions/api'
 import { useOffers } from '../trading/api'
 import './HomePage.css'
 
 const MAX_ITEMS = 5
 
-// Teamafspraak (#35): een lening moet "binnenkort" terug als dat binnen 7 dagen is
+// Team agreement (#35): a loan is due "soon" if it has to be back within 7 days
 const DUE_SOON_DAYS = 7
 
 interface DashboardCardProps {
@@ -29,7 +29,7 @@ interface DashboardCardProps {
   children: ReactNode[]
 }
 
-// Eén blok op het dashboard: titel, link naar het overzicht en laad-, fout- of lege toestand
+// One block on the dashboard: title, link to the overview and a loading, error or empty state
 function DashboardCard(props: DashboardCardProps) {
   const headingId = useId()
   const { title, to, linkLabel, isLoading, error, emptyText, children } = props
@@ -61,7 +61,7 @@ function DashboardCard(props: DashboardCardProps) {
   )
 }
 
-// Eigenaar: Floris (zie docs/TAAKVERDELING.md)
+// Owner: Floris (see docs/TAAKVERDELING.md)
 export default function HomePage() {
   const { member } = useAuth()
   const boxes = useBoxes()
@@ -69,8 +69,8 @@ export default function HomePage() {
   const { data: members } = useMembers()
   const offers = useOffers(member?.id)
   const loans = useLoans()
-  // shortcut: de sessie-mock kent geen host of aanmeldingen, dus dit toont alle komende
-  // avonden; filter op "eigen" zodra de sessiedata dat levert
+  // shortcut: the session mock has no host or signups, so this shows all upcoming
+  // game nights; filter on "own" once the session data provides that
   const sessions = useSessions()
 
   const [today] = useState(() => toDateString(new Date()))
@@ -82,14 +82,14 @@ export default function HomePage() {
   const myBoxes = new Map(
     boxes.data?.filter((box) => box.ownerId === member?.id).map((box) => [box.id, box]),
   )
-  // Oudste aanvraag eerst: die wacht het langst op een antwoord
+  // Oldest request first: it has been waiting for an answer the longest
   const openRequests = (loanRequests.data ?? [])
     .filter((request) => request.status === 'Pending' && myBoxes.has(request.boxId))
     .sort((a, b) => a.createdOn.localeCompare(b.createdOn) || a.id - b.id)
 
   const boxesById = new Map(boxes.data?.map((box) => [box.id, box]))
-  // Lopende leningen (geleend of uitgeleend) die te laat zijn of binnenkort terug moeten;
-  // te laat bovenaan, daarna op inleverdatum
+  // Active loans (borrowed or lent out) that are late or due back soon;
+  // late ones at the top, then by return date
   const attentionLoans = (loans.data ?? [])
     .filter(
       (loan) =>
@@ -102,7 +102,7 @@ export default function HomePage() {
         a.id - b.id,
     )
 
-  // Alleen biedingen waar ik nog iets mee kan: op mijn verlanglijst, open en niet verlopen
+  // Only offers I can still act on: on my wishlist, open and not expired
   const receivedOffers = (offers.data ?? []).filter(
     (offer) => offer.wishlistItem.ownerId === member?.id && offer.isValid,
   )

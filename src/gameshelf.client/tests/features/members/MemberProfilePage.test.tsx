@@ -32,7 +32,7 @@ test('mock API beschermt privé-planken, ook via directe URLs', async () => {
   expect(visible.map((s: { id: number }) => s.id)).toEqual([1])
   await expect(api.get('/shelves/2')).rejects.toMatchObject({ response: { status: 404 } })
 
-  // Wingspan staat op beide planken en blijft via de openbare plank zichtbaar.
+  // Wingspan is on both shelves and stays visible through the public shelf.
   expect((await api.get('/shelves/1')).data.records.map((r: { id: number }) => r.id)).toContain(2)
 
   loginAs('m1')

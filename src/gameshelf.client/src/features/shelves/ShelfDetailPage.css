@@ -1,6 +1,6 @@
-/* Detailpagina van een plank: terug-link, titel, beschrijving en games toevoegen */
+/* Detail page of a shelf: back link, title, description and adding games */
 
-/* Kleine link terug, met pijltje en zonder onderstreping */
+/* Small back link, with an arrow and without underline */
 .shelf-detail-page__back {
   display: inline-flex;
   align-items: center;
@@ -9,7 +9,7 @@
   text-decoration: none;
 }
 
-/* Naam van de plank met het label openbaar/privé ernaast (net als .shelf-card__header) */
+/* Name of the shelf with the public/private label next to it (like .shelf-card__header) */
 .shelf-detail-page__header {
   margin-top: var(--space-2);
 }
@@ -22,12 +22,12 @@
   margin-top: var(--space-1);
 }
 
-/* Keuzelijst en knop naast elkaar (.cluster); op smalle schermen komt de knop eronder */
+/* Select and button side by side (.cluster); on narrow screens the button goes below it */
 .shelf-detail-page__add {
   margin-bottom: var(--space-3);
 }
 
-/* Groeit mee tot 32rem; min-width 0 zodat een lange titel de lijst niet te breed maakt */
+/* Grows up to 32rem; min-width 0 so a long title does not make the list too wide */
 .shelf-detail-page__select {
   flex: 1 1 16rem;
   min-width: 0;

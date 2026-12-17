@@ -10,7 +10,7 @@ test('toont alleen de collectie van het ingelogde lid', async () => {
   renderRoutes(routes, '/collection')
 
   expect(await screen.findByRole('link', { name: 'Gloomhaven' })).toBeInTheDocument()
-  // Wingspan is van sanne (m1)
+  // Wingspan belongs to sanne (m1)
   expect(screen.queryByRole('link', { name: 'Wingspan' })).not.toBeInTheDocument()
 })
 

@@ -84,7 +84,7 @@ test('goedkeuren wijst de andere aanvragen op dezelfde doos af', async () => {
 
   const catan = await findBoxCard('Catan')
   expect(await within(catan).findAllByText('in afwachting')).toHaveLength(3)
-  // Op volgorde van binnenkomst: noor eerst
+  // In order of arrival: noor first
   const [first, second, third] = within(catan).getAllByRole('listitem')
   expect(first).toHaveTextContent('noor')
   expect(second).toHaveTextContent('thijs')
@@ -363,7 +363,7 @@ test('een al verlengde lening kan niet nog een keer verlengd worden', async () =
   const wingspan = await findLoan('Geleend', 'Wingspan')
   expect(within(wingspan).getByRole('button', { name: 'Verlengen' })).toBeDisabled()
   expect(within(wingspan).getByText('Je hebt deze lening al een keer verlengd')).toBeInTheDocument()
-  // Bij wat ik uitleen kan ik niet verlengen, dat doet de lener
+  // I cannot extend what I lend out, the borrower does that
   const gloomhaven = await findLoan('Uitgeleend', 'Gloomhaven')
   expect(within(gloomhaven).queryByRole('button', { name: 'Verlengen' })).not.toBeInTheDocument()
 })

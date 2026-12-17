@@ -63,7 +63,7 @@ export default function CommitteeLoansTab() {
   const userNames = new Map(members?.map((m) => [m.id, m.userName]))
   const boxesById = new Map(boxes.data?.map((box) => [box.id, box]))
 
-  // De API levert de te late leningen al bovenaan
+  // The API already returns the late loans at the top
   return (
     <>
       <p className="text-small text-muted">

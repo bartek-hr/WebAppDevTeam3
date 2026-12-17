@@ -8,19 +8,19 @@ export type Session = {
   id: number
   title: string
   date: string
-  // Begintijd als 'HH:mm'; ontbreekt bij avonden uit het formulier, dat nog geen tijd vraagt
+  // Start time as 'HH:mm'; missing for game nights from the form, which does not ask for a time yet
   time?: string
   location: string
   capacity: number
-  // Aantal bevestigde plekken; berekend uit de aanmeldingen, nooit met de hand bijgehouden
+  // Number of confirmed spots; calculated from the signups, never kept by hand
   registered: number
   isCancelled?: boolean
 }
 
-// Wat de backend opslaat: registered wordt per response berekend
+// What the backend stores: registered is calculated for each response
 type SessionRecord = Omit<Session, 'registered'>
 
-// Relatieve datums: de voorbeelden blijven "komend" op elke dag dat de demo draait
+// Relative dates: the examples stay "upcoming" on any day the demo runs
 const daysFromToday = (days: number) => format(addDays(new Date(), days), 'yyyy-MM-dd')
 
 const seedSessions = (): SessionRecord[] => [
@@ -40,7 +40,7 @@ const seedSessions = (): SessionRecord[] => [
     location: 'thuis',
     capacity: 10,
   },
-  // Een volle avond met een wachtlijst
+  // A full game night with a waiting list
   {
     id: 3,
     title: 'Pokeravond',
@@ -49,7 +49,7 @@ const seedSessions = (): SessionRecord[] => [
     location: 'clubruimte',
     capacity: 4,
   },
-  // Geannuleerd: het bestuur kan de clubruimte die avond niet openen
+  // Cancelled: the committee cannot open the club room that evening
   {
     id: 4,
     title: 'Campagne-avond Gloomhaven',
@@ -59,7 +59,7 @@ const seedSessions = (): SessionRecord[] => [
     capacity: 4,
     isCancelled: true,
   },
-  // Al geweest: hoort niet bij de komende avonden
+  // Already taken place: does not belong to the upcoming game nights
   {
     id: 5,
     title: 'Nieuwjaarstoernooi Catan',
@@ -70,7 +70,7 @@ const seedSessions = (): SessionRecord[] => [
   },
 ]
 
-// createdAt bepaalt de volgorde: wie zich het eerst aanmeldde staat vooraan
+// createdAt determines the order: whoever signed up first is at the front
 const signup = (
   id: number,
   sessionId: number,
@@ -85,10 +85,10 @@ const signup = (
   createdAt: subHours(new Date(), hoursAgo).toISOString(),
 })
 
-// Leden via de id's uit auth/mocks
+// Members through the ids from auth/mocks
 const seedSignups = (): Signup[] => [
   signup(1, 2, 'm1', true, 30),
-  // Pokeravond: vier plekken bezet, milan en daan wachten in die volgorde
+  // Pokeravond: four spots taken, milan and daan are waiting in that order
   signup(2, 3, 'm3', true, 50),
   signup(3, 3, 'm4', true, 48),
   signup(4, 3, 'm5', true, 40),
@@ -108,7 +108,7 @@ const seedSignups = (): Signup[] => [
 export const sessions: SessionRecord[] = seedSessions()
 export const signups: Signup[] = seedSignups()
 
-// Zet de nep-data terug naar de beginstand (voor tests); de arrays zelf blijven dezelfde
+// Resets the mock data to its initial state (for tests); the arrays themselves stay the same
 export function resetSessionMocks() {
   sessions.splice(0, sessions.length, ...seedSessions())
   signups.splice(0, signups.length, ...seedSignups())
@@ -120,7 +120,7 @@ const toSessionDto = (session: SessionRecord): Session => ({
 })
 
 export const sessionsHandlers: HttpHandler[] = [
-  // GET de aanmeldingen van een avond, op volgorde van aanmelden
+  // GET the signups of a game night, in order of signing up
   http.get('/api/sessions/:id/signups', ({ params }) => {
     const sessionId = Number(params.id)
     if (!sessions.some((s) => s.id === sessionId)) {
@@ -133,7 +133,7 @@ export const sessionsHandlers: HttpHandler[] = [
     )
   }),
 
-  // Aanmelden: een bevestigde plek zolang er plekken vrij zijn, anders achteraan op de wachtlijst
+  // Signing up: a confirmed spot while there are free spots, otherwise the back of the waiting list
   http.post('/api/sessions/:id/signups', ({ request, params }) => {
     const me = getCurrentMember(request)
     if (!me) return HttpResponse.json({ message: 'Log in om je aan te melden.' }, { status: 401 })
@@ -164,7 +164,7 @@ export const sessionsHandlers: HttpHandler[] = [
     return HttpResponse.json(created, { status: 201 })
   }),
 
-  // Afmelden: een vrijgekomen plek gaat naar wie het langst op de wachtlijst staat
+  // Cancelling: a freed spot goes to whoever has been on the waiting list the longest
   http.delete('/api/sessions/:id/signups/me', ({ request, params }) => {
     const me = getCurrentMember(request)
     if (!me) return HttpResponse.json({ message: 'Log in om je af te melden.' }, { status: 401 })

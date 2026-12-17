@@ -1,6 +1,6 @@
-/* Profielpagina van een lid */
+/* Profile page of a member */
 
-/* Kopje "Planken": kleiner dan een gewone h2, de kleur komt van .text-muted */
+/* Heading "Planken": smaller than a normal h2, the colour comes from .text-muted */
 .member-profile-page__subheading {
   font-size: var(--font-size-lg);
 }

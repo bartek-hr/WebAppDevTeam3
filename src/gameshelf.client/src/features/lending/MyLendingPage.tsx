@@ -15,13 +15,13 @@ const labels: Record<string, string> = {
   committee: 'Bestuur',
 }
 
-// Eigenaar: Rayell (zie docs/TAAKVERDELING.md)
+// Owner: Rayell (see docs/TAAKVERDELING.md)
 export default function MyLendingPage() {
   const { isCommittee } = useAuth()
   const tabListRef = useRef<HTMLDivElement>(null)
-  // Alleen het bestuur ziet de tab Bestuur
+  // Only the committee sees the Bestuur tab
   const availableTabs = isCommittee ? [...tabs, 'committee'] : tabs
-  // De open tab staat in de URL, zodat je er direct naartoe kunt linken; onbekend wordt Mijn dozen
+  // The open tab is in the URL, so you can link to it directly; unknown falls back to Mijn dozen
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
   const activeTab = tabParam && availableTabs.includes(tabParam) ? tabParam : 'boxes'

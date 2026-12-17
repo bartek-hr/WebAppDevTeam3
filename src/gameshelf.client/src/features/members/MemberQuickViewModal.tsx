@@ -6,7 +6,7 @@ import type { Member } from '../../types'
 import { useMemberShelves } from '../shelves/api'
 import '../../components/ui/QuickViewModal.css'
 
-// Snel de planken van een lid bekijken zonder de pagina te verlaten
+// Quickly view the shelves of a member without leaving the page
 export default function MemberQuickViewModal({
   member,
   onClose,

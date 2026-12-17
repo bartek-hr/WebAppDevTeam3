@@ -41,7 +41,7 @@ export default function MyRequestsTab() {
   return (
     <ul className="lending-list">
       {myRequests.map((request) => {
-        // Een doos die van de lijst is gehaald staat niet meer in de uitleenlijst
+        // A box that was taken off the list is no longer in the lending list
         const box = boxesById.get(request.boxId)
         return (
           <li key={request.id} className="lending-list__item lending-row">

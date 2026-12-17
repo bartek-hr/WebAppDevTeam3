@@ -76,7 +76,7 @@ export default function GameDetailPage() {
               </ul>
             </section>
           )}
-          {/* Later: wie heeft deze game, welke dozen zijn te leen en op welke verlanglijsten staat hij */}
+          {/* Later: who has this game, which boxes can be borrowed and which wishlists it is on */}
         </div>
       </div>
     </>

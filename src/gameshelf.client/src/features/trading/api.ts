@@ -47,7 +47,7 @@ export function useCancelOffer() {
   })
 }
 
-// Het overzicht bevat de gekoppelde items en leden, niet alleen hun id's.
+// The overview contains the linked items and members, not just their ids.
 export interface OfferOverview extends Offer {
   wishlistItem: WishlistItem
   offeredBy: Member
@@ -59,7 +59,7 @@ export function useOffers(memberId?: string) {
     queryKey: ['offers', memberId],
     queryFn: async () => (await api.get<OfferOverview[]>('/offers')).data,
     enabled: !!memberId,
-    // Geldigheid wordt opnieuw berekend, ook als de pagina open blijft staan.
+    // Validity is recalculated, even if the page stays open.
     refetchInterval: 60_000,
   })
 }

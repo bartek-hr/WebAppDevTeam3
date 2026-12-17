@@ -6,7 +6,7 @@ import MakeOfferModal from '@/features/trading/MakeOfferModal'
 import { offers, resetTradingMocks } from '@/features/trading/mocks'
 import { resetWishlistMocks, wishlistItems } from '@/features/wishlist/mocks'
 
-// Gebruik een echt item uit de gedeelde verlanglijst-mocks: daan (m2) zoekt Wingspan
+// Use a real item from the shared wishlist mocks: daan (m2) is looking for Wingspan
 const getTargetWishlistItem = (): WishlistItem => {
   const item = wishlistItems.find((entry) => entry.id === 3)
   if (!item) throw new Error('Verlanglijst-item 3 ontbreekt in de mocks')

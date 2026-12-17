@@ -6,12 +6,12 @@ import { games } from '../catalogue/mocks'
 import { wishlistItems } from '../wishlist/mocks'
 import { isOfferValid, offerSchema } from './tradingRules'
 
-// Eigenaar: Rayell. Nep-endpoints voor deze feature (alleen actief als VITE_USE_MOCKS=true).
+// Owner: Rayell. Mock endpoints for this feature (only active when VITE_USE_MOCKS=true).
 
-// Wat de backend opslaat: isValid wordt per response berekend
+// What the backend stores: isValid is calculated for each response
 type OfferRecord = Omit<Offer, 'isValid'>
 
-// Relatieve datums houden geldige en verlopen voorbeelden bruikbaar in de demo.
+// Relative dates keep valid and expired examples usable in the demo.
 const seedOffers = (): OfferRecord[] => {
   const date = (daysAgo: number) => format(subDays(new Date(), daysAgo), 'yyyy-MM-dd')
   return [
@@ -63,7 +63,7 @@ const seedOffers = (): OfferRecord[] => {
       createdOn: date(4),
       status: 'Cancelled',
     },
-    // Een bod waar m1 niet bij betrokken is, voor de afscherming van het overzicht.
+    // An offer that does not involve m1, to check that the overview hides it.
     {
       id: 7,
       wishlistItemId: 5,
@@ -77,7 +77,7 @@ const seedOffers = (): OfferRecord[] => {
 
 export const offers: OfferRecord[] = seedOffers()
 
-// Zet de biedingen terug naar de seed, zodat tests niet van elkaars volgorde afhangen
+// Resets the offers to the seed, so that tests do not depend on each other's order
 export function resetTradingMocks() {
   offers.splice(0, offers.length, ...seedOffers())
 }
@@ -139,7 +139,7 @@ export const tradingHandlers: HttpHandler[] = [
         { status: 404 },
       )
     }
-    // Of de bieder de game bezit controleren we bewust niet: de club werkt op vertrouwen
+    // We deliberately do not check whether the bidder owns the game: the club works on trust
     const created: OfferRecord = {
       id: Math.max(0, ...offers.map((offer) => offer.id)) + 1,
       wishlistItemId: wishlistItem.id,
@@ -191,7 +191,7 @@ export const tradingHandlers: HttpHandler[] = [
     offer.status = 'Accepted'
     wishlistItem.isFulfilled = true
 
-    // Annuleer alle andere open biedingen waarin dezelfde bieder dezelfde game aanbiedt
+    // Cancel all other open offers in which the same bidder offers the same game
     for (const other of offers) {
       if (
         other.id === offer.id ||

@@ -21,14 +21,14 @@ import EditCollectionModal from './modals/EditCollectionModal'
 import RemoveCollectionModal from './modals/RemoveCollectionModal'
 import './CollectionPage.css'
 
-// Eigenaar: Joran (zie docs/TAAKVERDELING.md)
+// Owner: Joran (see docs/TAAKVERDELING.md)
 export default function CollectionPage() {
   const { data: records, isLoading, isError, error } = useMyCollection()
   const update = useUpdateCollectionRecord()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<CollectionRecord | null>(null)
   const [removing, setRemoving] = useState<CollectionRecord | null>(null)
-  // Filters staan in de URL, net als in de catalogus
+  // Filters are in the URL, like in the catalogue
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q') ?? ''
   const statusParam = searchParams.get('status') ?? ''

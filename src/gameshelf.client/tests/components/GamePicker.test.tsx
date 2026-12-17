@@ -9,7 +9,7 @@ interface HarnessProps {
   excludeIds?: number[]
 }
 
-// Houdt de gekozen waarde bij, zoals een formulier dat doet
+// Keeps track of the chosen value, like a form does
 function Harness({ onChange, excludeIds }: HarnessProps) {
   const [value, setValue] = useState<number | null>(null)
   return (
@@ -46,7 +46,7 @@ test('kiest met de pijltjestoetsen en Enter', async () => {
   const onChange = vi.fn()
   renderPicker({ onChange })
 
-  // Gesorteerd op titel en daarna jaar: eerst de EN-doos (2015), dan de NL-doos (2016)
+  // Sorted by title and then year: first the English box (2015), then the Dutch box (2016)
   await user.type(await screen.findByRole('combobox'), 'codenames')
   await user.keyboard('{ArrowDown}{Enter}')
   expect(onChange).toHaveBeenLastCalledWith(3)

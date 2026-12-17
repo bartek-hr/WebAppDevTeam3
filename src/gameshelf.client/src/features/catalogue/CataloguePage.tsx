@@ -10,7 +10,7 @@ const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8]
 
 export default function CataloguePage() {
   const { data: games, isLoading, isError, error } = useGames()
-  // Filters staan in de URL, zodat "terug" en delen van een link ze bewaren
+  // Filters are in the URL, so that "back" and sharing a link keep them
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q') ?? ''
   const category = searchParams.get('category') ?? ''

@@ -13,9 +13,9 @@ import {
   toDateString,
 } from './lendingRules'
 
-// Eigenaar: Rayell. Nep-endpoints voor deze feature (alleen actief als VITE_USE_MOCKS=true).
+// Owner: Rayell. Mock endpoints for this feature (only active when VITE_USE_MOCKS=true).
 
-// Opgeslagen zonder afgeleide velden, die rekent de mock per response uit
+// Stored without derived fields, the mock calculates those for each response
 type BoxRecord = Omit<Box, 'isOnLoan'>
 type LoanRecord = Omit<Loan, 'isLate'> & { requestId: number }
 
@@ -36,7 +36,7 @@ const request = (
   createdOn: string,
 ): LoanRequest => ({ id, boxId, requesterId, status, createdOn })
 
-// Leden en games via de id's uit auth/mocks en catalogue/mocks
+// Members and games through the ids from auth/mocks and catalogue/mocks
 const seedBoxes = (): BoxRecord[] => [
   box(1, 'm4', 6, 'Kaarten gesleeved, één stickervel mist'),
   box(2, 'm2', 1, 'Compleet, doos iets ingedeukt'),
@@ -62,7 +62,7 @@ const seedLoanRequests = (): LoanRequest[] => [
 ]
 
 const seedLoans = (): LoanRecord[] => [
-  // De doos bij de neef: vaste datums, blijft altijd te laat
+  // The box at the cousin's: fixed dates, always stays late
   {
     id: 1,
     boxId: 1,
@@ -111,12 +111,12 @@ const seedLoans = (): LoanRecord[] => [
   },
 ]
 
-// Nep-data voor de uitleenlijst, andere features mogen de id's hergebruiken
+// Mock data for the lending list, other features may reuse the ids
 export const boxes = seedBoxes()
 export const loanRequests = seedLoanRequests()
 export const loans = seedLoans()
 
-// Zet de nep-data terug naar de beginstand (voor tests); de arrays zelf blijven dezelfde
+// Resets the mock data to its initial state (for tests); the arrays themselves stay the same
 export function resetLendingMocks() {
   boxes.splice(0, boxes.length, ...seedBoxes())
   loanRequests.splice(0, loanRequests.length, ...seedLoanRequests())
@@ -137,7 +137,7 @@ export function toLoanDto({ requestId: _requestId, ...loan }: LoanRecord): Loan 
 const boxNotFound = () =>
   HttpResponse.json({ message: 'Deze doos staat niet op de uitleenlijst.' }, { status: 404 })
 
-// Alleen de eigenaar mag zijn doos aanpassen of weghalen, en niet zolang hij is uitgeleend
+// Only the owner may change or remove their box, and not while it is on loan
 function refuseBoxChange(box: BoxRecord, memberId: string, onLoanMessage: string) {
   if (box.ownerId !== memberId) {
     return HttpResponse.json(
@@ -152,14 +152,14 @@ function refuseBoxChange(box: BoxRecord, memberId: string, onLoanMessage: string
 
 const hasLoan = (requestId: number) => loans.some((loan) => loan.requestId === requestId)
 
-// Goedgekeurd, maar de doos is nog niet overgedragen op een clubavond
+// Approved, but the box has not been handed over on a club night yet
 const isAwaitingLoan = (loanRequest: LoanRequest) =>
   loanRequest.status === 'Approved' && !hasLoan(loanRequest.id)
 
 const requestNotFound = () =>
   HttpResponse.json({ message: 'Deze aanvraag bestaat niet.' }, { status: 404 })
 
-// Alleen de eigenaar van de doos beslist over een aanvraag, en alleen zolang hij in afwachting is
+// Only the owner of the box decides on a request, and only while it is pending
 function refuseDecision(loanRequest: LoanRequest, memberId: string) {
   const box = boxes.find((b) => b.id === loanRequest.boxId)
   if (box?.ownerId !== memberId) {
@@ -210,7 +210,7 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 404 },
       )
     }
-    // Bewust geen controle op de collectie: je mag elke game uit de catalogus aanbieden
+    // Deliberately no check on the collection: you may offer any game from the catalogue
     const created: BoxRecord = {
       id: Math.max(0, ...boxes.map((b) => b.id)) + 1,
       ownerId: me.id,
@@ -259,7 +259,7 @@ export const lendingHandlers: HttpHandler[] = [
     )
     if (refusal) return refusal
     boxes.splice(boxes.indexOf(box), 1)
-    // Openstaande aanvragen kunnen niet meer doorgaan, dus die worden afgewezen
+    // Pending requests can no longer go ahead, so they are rejected
     for (const loanRequest of loanRequests) {
       if (loanRequest.boxId === box.id && loanRequest.status === 'Pending') {
         loanRequest.status = 'Rejected'
@@ -268,7 +268,7 @@ export const lendingHandlers: HttpHandler[] = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  // Aanvragen die ik deed en aanvragen op mijn dozen; de client verdeelt ze over de tabs
+  // Requests I made and requests for my boxes; the client divides them over the tabs
   http.get('/api/requests', ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) {
@@ -293,7 +293,7 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 403 },
       )
     }
-    // Een uitgeleende doos kan pas weer worden uitgeleend als hij terug is
+    // A box on loan can only be lent out again once it is back
     if (isBoxOnLoan(box.id)) {
       return HttpResponse.json(
         { message: 'Deze doos is uitgeleend en kan pas worden aangevraagd als hij terug is.' },
@@ -335,7 +335,7 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 409 },
       )
     }
-    // Eén goedgekeurde aanvraag per keer, anders zouden twee leden dezelfde doos verwachten
+    // One approved request at a time, otherwise two members would expect the same box
     const awaitingLoan = loanRequests.some(
       (r) => r.boxId === loanRequest.boxId && isAwaitingLoan(r),
     )
@@ -346,7 +346,7 @@ export const lendingHandlers: HttpHandler[] = [
       )
     }
     loanRequest.status = 'Approved'
-    // De doos gaat naar één lid, dus de andere openstaande aanvragen worden afgewezen
+    // The box goes to one member, so the other pending requests are rejected
     for (const other of loanRequests) {
       if (other.boxId === loanRequest.boxId && other.status === 'Pending') {
         other.status = 'Rejected'
@@ -368,7 +368,7 @@ export const lendingHandlers: HttpHandler[] = [
     return HttpResponse.json(loanRequest)
   }),
 
-  // Leningen waarin ik de doos uitleen of leen
+  // Loans in which I lend out or borrow the box
   http.get('/api/loans', ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) {
@@ -381,7 +381,7 @@ export const lendingHandlers: HttpHandler[] = [
     )
   }),
 
-  // Alle lopende leningen voor het bestuur, de te late bovenaan
+  // All active loans for the committee, the late ones at the top
   http.get('/api/loans/active', ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) {
@@ -406,7 +406,7 @@ export const lendingHandlers: HttpHandler[] = [
     )
   }),
 
-  // De eigenaar start de lening als de doos op de clubavond van eigenaar wisselt
+  // The owner starts the loan when the box is handed over on the club night
   http.post('/api/loans', async ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) {
@@ -484,7 +484,7 @@ export const lendingHandlers: HttpHandler[] = [
     return HttpResponse.json(toLoanDto(loan))
   }),
 
-  // De eigenaar of het bestuur neemt de doos terug in ontvangst, daarna is hij weer beschikbaar
+  // The owner or the committee takes the box back, after that it is available again
   http.post('/api/loans/:id/return', ({ request, params }) => {
     const me = getCurrentMember(request)
     if (!me) {

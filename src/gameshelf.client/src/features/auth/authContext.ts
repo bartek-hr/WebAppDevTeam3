@@ -15,7 +15,7 @@ export interface RegisterInput {
 export interface AuthContextValue {
   member: Member | null
   isCommittee: boolean
-  // true zolang een opgeslagen sessie bij het opstarten nog wordt gecontroleerd
+  // true while a stored session is still being checked on startup
   isLoading: boolean
   login: (input: LoginInput) => Promise<void>
   registerAccount: (input: RegisterInput) => Promise<void>

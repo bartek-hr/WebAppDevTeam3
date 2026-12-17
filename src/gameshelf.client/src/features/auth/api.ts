@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { Member } from '../../types'
 
-// Alle leden, bijv. om bij een id de gebruikersnaam te tonen
+// All members, e.g. to show the username that belongs to an id
 export function useMembers() {
   return useQuery({
     queryKey: ['members'],

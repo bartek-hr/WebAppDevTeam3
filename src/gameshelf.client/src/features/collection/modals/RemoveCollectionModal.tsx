@@ -46,7 +46,7 @@ export default function RemoveCollectionModal({
               await remove.mutateAsync(record.id)
               onClose()
             } catch {
-              /* Fout hierboven */
+              /* Error shown above */
             }
           }}
         >

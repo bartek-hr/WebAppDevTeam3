@@ -3,43 +3,43 @@ import { nl } from 'date-fns/locale'
 import { z } from 'zod'
 import type { Loan, LoanRequest } from '../../types'
 
-// Maximale uitleentermijn in dagen, constant tot de backend hem levert
+// Maximum loan period in days, a constant until the backend provides it
 export const MAX_LOAN_DAYS = 28
 
-// Standaard leentermijn die het formulier voorstelt
+// Default loan period that the form suggests
 export const SUGGESTED_LOAN_DAYS = 14
 
-// Datums gaan als 'yyyy-MM-dd' over de API
+// Dates go over the API as 'yyyy-MM-dd'
 export function toDateString(date: Date) {
   return format(date, 'yyyy-MM-dd')
 }
 
-// Een datum uit de API als Nederlandse tekst, bijv. '7 maart 2019'
+// A date from the API as Dutch text, e.g. '7 maart 2019'
 export function formatDate(date: string) {
   return format(parseISO(date), 'd MMMM yyyy', { locale: nl })
 }
 
-// Ook bij verlengen telt de termijn vanaf de startdatum
+// When extending, the period also counts from the start date
 export function maxReturnDate(startDate: string) {
   return toDateString(addDays(parseISO(startDate), MAX_LOAN_DAYS))
 }
 
-// Te laat zodra de inleverdatum voorbij is en de doos nog niet terug is
+// Late once the return date has passed and the box is not back yet
 export function isLoanLate(loan: Pick<Loan, 'returnDate' | 'returnedOn'>, today = new Date()) {
   return !loan.returnedOn && differenceInCalendarDays(today, parseISO(loan.returnDate)) > 0
 }
 
-// Aantal dagen tot de inleverdatum; negatief als die al voorbij is
+// Number of days until the return date; negative if it has already passed
 export function daysUntilReturn(returnDate: string, today = new Date()) {
   return differenceInCalendarDays(parseISO(returnDate), today)
 }
 
-// De eerste dag dat een lening te laat is: de dag na de inleverdatum
+// The first day a loan is late: the day after the return date
 export function lateSince(returnDate: string) {
   return toDateString(addDays(parseISO(returnDate), 1))
 }
 
-// De DTO kent geen requestId: gestart = de aanvrager leende de doos op of na de aanvraagdatum
+// The DTO has no requestId: started = the requester borrowed the box on or after the request date
 export function isLoanStarted(request: LoanRequest, loans: Loan[]) {
   return loans.some(
     (loan) =>
@@ -51,7 +51,7 @@ export function isLoanStarted(request: LoanRequest, loans: Loan[]) {
 
 type ExtendableLoan = Pick<Loan, 'startDate' | 'returnDate' | 'returnedOn' | 'isExtended'>
 
-// Waarom deze lening niet verlengd kan worden, of null als het wel kan
+// Why this loan cannot be extended, or null if it can
 export function getExtendBlockReason(loan: ExtendableLoan, today = new Date()) {
   if (loan.returnedOn) return 'Deze doos is al teruggebracht'
   if (loan.isExtended) return 'Je hebt deze lening al een keer verlengd'
@@ -62,7 +62,7 @@ export function getExtendBlockReason(loan: ExtendableLoan, today = new Date()) {
   return null
 }
 
-// Doos aanbieden of bewerken, gedeeld door het formulier en de mock-API
+// Offering or editing a box, shared by the form and the mock API
 export const boxSchema = z.object({
   gameId: z.number({ error: 'Kies een game' }).int('Kies een game'),
   condition: z
@@ -74,18 +74,18 @@ export const boxSchema = z.object({
 
 export type NewBox = z.infer<typeof boxSchema>
 
-// Bij bewerken verandert alleen de staat, de game blijft dezelfde
+// Editing only changes the condition, the game stays the same
 export const boxConditionSchema = boxSchema.pick({ condition: true })
 
 export type BoxConditionUpdate = z.infer<typeof boxConditionSchema>
 
-// Grenzen voor een nieuwe inleverdatum, beide inclusief (ook voor min/max van het datumveld)
+// Limits for a new return date, both inclusive (also for min/max of the date field)
 export interface ReturnDateBounds {
   earliest: string
   latest: string
 }
 
-// Lening starten: vanaf morgen, hooguit de maximale termijn vanaf vandaag
+// Starting a loan: from tomorrow, at most the maximum period from today
 export function startLoanBounds(today = new Date()): ReturnDateBounds {
   return {
     earliest: toDateString(addDays(today, 1)),
@@ -93,14 +93,14 @@ export function startLoanBounds(today = new Date()): ReturnDateBounds {
   }
 }
 
-// Voorstel bij het starten: twee weken, maar nooit voorbij de maximale termijn
+// Suggestion when starting: two weeks, but never past the maximum period
 export function suggestedReturnDate(today = new Date()) {
   const suggested = toDateString(addDays(today, SUGGESTED_LOAN_DAYS))
   const { latest } = startLoanBounds(today)
   return suggested < latest ? suggested : latest
 }
 
-// Verlengen: later dan de huidige inleverdatum, maar binnen de termijn vanaf de start
+// Extending: later than the current return date, but within the period from the start
 export function extendLoanBounds(loan: Pick<Loan, 'startDate' | 'returnDate'>): ReturnDateBounds {
   return {
     earliest: toDateString(addDays(parseISO(loan.returnDate), 1)),

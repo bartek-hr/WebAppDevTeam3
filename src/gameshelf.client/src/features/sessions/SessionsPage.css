@@ -1,4 +1,4 @@
-/* Een geannuleerde avond blijft leesbaar, maar valt weg naast de avonden die doorgaan */
+/* A cancelled game night stays readable, but fades next to the ones that go ahead */
 .sessions-page__row--cancelled > :not(:last-child) {
   color: var(--color-text-muted);
   text-decoration: line-through;

@@ -39,7 +39,7 @@ const sections: Record<Direction, { title: string; empty: string }> = {
   },
 }
 
-// Een open bod is geldig of verlopen
+// An open offer is valid or expired
 function validityOf(offer: OfferOverview) {
   return offer.isValid
     ? { state: 'valid', label: 'Geldig' }
@@ -123,7 +123,7 @@ function OfferRow({
         <span className={`badge badge--${status.variant}`}>{status.label}</span>
       </header>
 
-      {/* Het verlanglijstitem staat altijd eerst; blauw is wat jij krijgt */}
+      {/* The wishlist item always comes first; blue is what you get */}
       <dl className="my-offers__exchange">
         <TradeSide
           label={received ? 'Je ontvangt' : 'Je biedt aan'}
@@ -165,7 +165,7 @@ function OfferRow({
         {offer.status === 'Open' &&
           (received ? (
             <>
-              {/* Een uitgeschakelde knop krijgt geen hover; de tooltip met de reden zit daarom op de span */}
+              {/* A disabled button gets no hover; that is why the tooltip with the reason is on the span */}
               <span data-tooltip={acceptBlockReason ?? undefined}>
                 <IconButton
                   icon={<CheckIcon />}

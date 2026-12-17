@@ -16,7 +16,7 @@ test('toont alleen geldige biedingen op mijn eigen verlanglijst', async () => {
   renderRoutes(routes)
 
   const card = await screen.findByRole('region', { name: 'Ontvangen biedingen' })
-  // Het verlopen bod van noor en het geaccepteerde bod van thijs vallen af
+  // The expired offer from noor and the accepted offer from thijs are left out
   expect(await within(card).findAllByRole('listitem')).toHaveLength(1)
   expect(within(card).getByText('daan')).toBeInTheDocument()
 })
@@ -45,7 +45,7 @@ test('toont een lening die binnenkort terug moet', async () => {
   renderRoutes(routes)
 
   const card = await screen.findByRole('region', { name: 'Leningen die aandacht vragen' })
-  // De al teruggebrachte lening op mijn doos telt niet mee
+  // The loan of my box that was already returned does not count
   expect(await within(card).findAllByRole('listitem')).toHaveLength(1)
   expect(within(card).getByText('Nog 4 dagen')).toBeInTheDocument()
 })

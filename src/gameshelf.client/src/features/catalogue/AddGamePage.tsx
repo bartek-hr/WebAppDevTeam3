@@ -40,7 +40,7 @@ export default function AddGamePage() {
     a.localeCompare(b, 'nl'),
   )
 
-  // In de mock bewaren we de foto als data-URL. Met de echte backend wordt dit een upload.
+  // In the mock we keep the photo as a data URL. With the real backend this becomes an upload.
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     setImageError(null)
@@ -62,7 +62,7 @@ export default function AddGamePage() {
       const game = await createGame.mutateAsync(values)
       navigate(`/catalogue/${game.id}`)
     } catch {
-      // De fout staat in createGame.error en wordt hieronder getoond
+      // The error is in createGame.error and is shown below
     }
   }
 

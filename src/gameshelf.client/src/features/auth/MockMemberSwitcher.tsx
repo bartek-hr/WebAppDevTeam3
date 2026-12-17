@@ -1,7 +1,7 @@
 import { useMembers } from './api'
 import { useAuth } from './useAuth'
 
-// Alleen in mockmodus: wissel van lid om "mijn" en "van een ander" (en het bestuur) te testen
+// Only in mock mode: switch members to test "mine" and "someone else's" (and the committee)
 export default function MockMemberSwitcher() {
   const { member, login } = useAuth()
   const { data: members = [] } = useMembers()

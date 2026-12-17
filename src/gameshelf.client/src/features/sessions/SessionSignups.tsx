@@ -17,7 +17,7 @@ interface SignupListProps {
   myId?: string
 }
 
-// Genummerd in volgorde van aanmelden; op de wachtlijst is het nummer je positie
+// Numbered in order of signing up; on the waiting list the number is your position
 function SignupList({ signups, userNames, myId }: SignupListProps) {
   return (
     <ol className="session-signups__list">
@@ -31,7 +31,7 @@ function SignupList({ signups, userNames, myId }: SignupListProps) {
   )
 }
 
-// Bevestigde spelers, de wachtlijst, je eigen plek en de knop om je aan of af te melden
+// Confirmed players, the waiting list, your own spot and the button to sign up or cancel
 export default function SessionSignups({ session }: { session: Session }) {
   const { member } = useAuth()
   const signups = useSignups(session.id)
@@ -54,7 +54,7 @@ export default function SessionSignups({ session }: { session: Session }) {
   const waiting = (signups.data ?? []).filter((signup) => !signup.isConfirmed)
   const mine = signups.data?.find((signup) => signup.memberId === member?.id)
   const isFull = confirmed.length >= session.capacity
-  // Aanmelden kan niet meer voor een geannuleerde avond of een avond die al geweest is
+  // Signing up is no longer possible for a cancelled game night or one that has already taken place
   const canSignUp = !mine && !session.isCancelled && session.date >= today
   const isBusy = signUp.isPending || cancelSignup.isPending
   const error = signUp.error ?? cancelSignup.error

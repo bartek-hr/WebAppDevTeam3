@@ -1,4 +1,4 @@
-/* Basisstijlen voor HTML-elementen zelf (zonder classes) */
+/* Base styles for the HTML elements themselves (without classes) */
 
 *,
 *::before,
@@ -21,7 +21,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Koppen: groter op brede schermen, maar nooit groter dan de maximale maat */
+/* Headings: larger on wide screens, but never larger than the maximum size */
 h1,
 h2,
 h3,
@@ -138,7 +138,7 @@ button:not(:disabled) {
   cursor: pointer;
 }
 
-/* Zichtbare focus voor toetsenbordgebruikers; componenten kunnen dit verfijnen */
+/* Visible focus for keyboard users; components can refine this */
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
@@ -148,7 +148,7 @@ button:not(:disabled) {
   display: none !important;
 }
 
-/* Minder beweging als de gebruiker dat in het besturingssysteem heeft aangezet */
+/* Less motion if the user has turned that on in the operating system */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

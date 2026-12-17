@@ -42,18 +42,18 @@ describe('POST /api/offers/:id/accept', () => {
   test('weigert zonder login of door iemand anders dan de eigenaar van het verlanglijstitem', async () => {
     await expectHttpError(api.post('/offers/1/accept'), 401)
 
-    // m2 is de bieder, niet de eigenaar van item 1 (m1)
+    // m2 is the bidder, not the owner of item 1 (m1)
     loginAs('m2')
     await expectHttpError(api.post('/offers/1/accept'), 403)
 
-    // m4 is een derde partij
+    // m4 is a third party
     loginAs('m4')
     await expectHttpError(api.post('/offers/1/accept'), 403)
   })
 
   test('weigert een verlopen bod met 400', async () => {
     loginAs('m1')
-    // Bod 2 is 15 dagen oud (verlopen) op item 1 van m1
+    // Offer 2 is 15 days old (expired) on item 1 of m1
     const message = await expectHttpError(api.post('/offers/2/accept'), 400)
     expect(message).toMatch(/verlopen/i)
     expect(offers.find((o) => o.id === 2)?.status).toBe('Open')
@@ -64,7 +64,7 @@ describe('POST /api/offers/:id/accept', () => {
     const today = format(new Date(), 'yyyy-MM-dd')
     offers.push({
       id: 99,
-      wishlistItemId: 2, // item 2 van m1 is al vervuld
+      wishlistItemId: 2, // item 2 of m1 is already fulfilled
       offeredById: 'm2',
       askedGame: games[10],
       createdOn: today,
@@ -86,7 +86,7 @@ describe('POST /api/offers/:id/accept', () => {
     const today = format(new Date(), 'yyyy-MM-dd')
     offers.push({
       id: 88,
-      wishlistItemId: 6, // m4 wil Wingspan (games[8]), net als item 3 van m2
+      wishlistItemId: 6, // m4 wants Wingspan (games[8]), like item 3 of m2
       offeredById: 'm1',
       askedGame: games[10],
       createdOn: today,
@@ -122,11 +122,11 @@ describe('POST /api/offers/:id/cancel', () => {
   test('alleen de bieder mag een open bod annuleren', async () => {
     await expectHttpError(api.post('/offers/1/cancel'), 401)
 
-    // m1 is eigenaar van het verlanglijstitem, niet de bieder (m2)
+    // m1 owns the wishlist item and is not the bidder (m2)
     loginAs('m1')
     await expectHttpError(api.post('/offers/1/cancel'), 403)
 
-    // m1 is wel bieder op bod 5, maar dat is al afgewezen
+    // m1 is the bidder of offer 5, but it was already rejected
     await expectHttpError(api.post('/offers/5/cancel'), 400)
 
     const cancelled = (await api.post<Offer>('/offers/4/cancel')).data
@@ -137,11 +137,11 @@ describe('POST /api/offers/:id/cancel', () => {
 describe('POST /api/wishlist-items/:id/offers', () => {
   test('weigert een bod op een vervuld of eigen verlanglijstitem', async () => {
     loginAs('m2')
-    // Item 2 (van m1) is al vervuld
+    // Item 2 (of m1) is already fulfilled
     await expectHttpError(api.post('/wishlist-items/2/offers', { askedGameId: 11 }), 400)
-    // Item 3 is van m2 zelf
+    // Item 3 belongs to m2
     await expectHttpError(api.post('/wishlist-items/3/offers', { askedGameId: 11 }), 403)
-    // Onbekend item
+    // Unknown item
     await expectHttpError(api.post('/wishlist-items/9999/offers', { askedGameId: 11 }), 404)
   })
 })

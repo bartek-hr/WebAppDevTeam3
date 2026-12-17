@@ -14,7 +14,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const [member, setMember] = useState<Member | null>(null)
   const [isLoading, setIsLoading] = useState(() => localStorage.getItem(TOKEN_KEY) !== null)
 
-  // Sessie herstellen met het token uit een vorig bezoek
+  // Restore the session with the token from an earlier visit
   useEffect(() => {
     if (!localStorage.getItem(TOKEN_KEY)) return
     let cancelled = false
@@ -38,7 +38,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     ({ token, member }: AuthResponse) => {
       localStorage.setItem(TOKEN_KEY, token)
       setMember(member)
-      // Data van een vorig lid weggooien en opnieuw ophalen met het nieuwe token
+      // Throw away the data of a previous member and fetch it again with the new token
       void queryClient.resetQueries()
     },
     [queryClient],

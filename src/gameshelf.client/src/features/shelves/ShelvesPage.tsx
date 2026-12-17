@@ -10,7 +10,7 @@ import { useDeleteShelf, useMyShelves } from './api'
 import ShelfCard from './ShelfCard'
 import ShelfFormModal from './ShelfFormModal'
 
-// Eigenaar: Joran (zie docs/TAAKVERDELING.md)
+// Owner: Joran (see docs/TAAKVERDELING.md)
 export default function ShelvesPage() {
   const query = useMyShelves()
   const remove = useDeleteShelf()
@@ -87,7 +87,7 @@ export default function ShelvesPage() {
                   await remove.mutateAsync(removing.id)
                   setRemoving(null)
                 } catch {
-                  /* Fout hierboven */
+                  /* Error shown above */
                 }
               }}
             >
