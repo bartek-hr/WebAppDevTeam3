@@ -94,6 +94,26 @@ public sealed class JwtTokenGenerator(IOptions<JwtOptions> options) : IJwtTokenG
     }
 }
 
+public sealed class BcryptPasswordHasher : IPasswordHasher<Member>
+{
+    public string HashPassword(Member user, string password) => BCrypt.Net.BCrypt.HashPassword(password);
+
+    public PasswordVerificationResult VerifyHashedPassword(Member user, string hashedPassword, string providedPassword)
+    {
+        try
+        {
+            return BCrypt.Net.BCrypt.Verify(providedPassword, hashedPassword)
+                ? PasswordVerificationResult.Success
+                : PasswordVerificationResult.Failed;
+        }
+        catch (BCrypt.Net.SaltParseException)
+        {
+            // Not a bcrypt hash, such as one from before the switch to bcrypt
+            return PasswordVerificationResult.Failed;
+        }
+    }
+}
+
 public static class AuthRoleSeeder
 {
     public static async Task EnsureRolesAsync(RoleManager<IdentityRole> roleManager)
