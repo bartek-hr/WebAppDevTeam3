@@ -9,4 +9,6 @@ public class Box
     public int GameId { get; set; }
     public Game Game { get; set; } = null!;
     public string Condition { get; set; } = "";
+    // Removing a box from the lending list hides it while keeping request and loan history intact
+    public bool IsRemoved { get; set; }
 }

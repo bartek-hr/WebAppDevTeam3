@@ -214,20 +214,23 @@ public static class DevSeeder
             Condition = "Compleet, doos iets ingedeukt",
         };
 
+        var cousinRequest = new LoanRequest
+        {
+            Box = cousinBox,
+            RequesterId = memberIds["milan"],
+            Status = LoanRequestStatus.Approved,
+            CreatedOn = new DateOnly(2019, 3, 1),
+        };
+
         return
         [
             cousinBox,
-            new LoanRequest
-            {
-                Box = cousinBox,
-                RequesterId = memberIds["milan"],
-                Status = LoanRequestStatus.Approved,
-                CreatedOn = new DateOnly(2019, 3, 1),
-            },
+            cousinRequest,
             // Vaste datums: deze lening blijft altijd te laat
             new Loan
             {
                 Box = cousinBox,
+                LoanRequest = cousinRequest,
                 BorrowerId = memberIds["milan"],
                 StartDate = new DateOnly(2019, 3, 7),
                 ReturnDate = new DateOnly(2019, 4, 4),

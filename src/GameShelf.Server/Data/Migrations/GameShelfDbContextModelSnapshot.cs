@@ -52,6 +52,9 @@ namespace GameShelf.Server.Data.Migrations
                     b.Property<int>("GameId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsRemoved")
+                        .HasColumnType("bit");
+
                     b.Property<string>("OwnerId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -198,6 +201,9 @@ namespace GameShelf.Server.Data.Migrations
                     b.Property<bool>("IsExtended")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("LoanRequestId")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly>("ReturnDate")
                         .HasColumnType("date");
 
@@ -212,6 +218,10 @@ namespace GameShelf.Server.Data.Migrations
                     b.HasIndex("BorrowerId");
 
                     b.HasIndex("BoxId");
+
+                    b.HasIndex("LoanRequestId")
+                        .IsUnique()
+                        .HasFilter("[LoanRequestId] IS NOT NULL");
 
                     b.ToTable("Loans");
                 });
@@ -663,9 +673,16 @@ namespace GameShelf.Server.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GameShelf.Server.Models.LoanRequest", "LoanRequest")
+                        .WithMany()
+                        .HasForeignKey("LoanRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Borrower");
 
                     b.Navigation("Box");
+
+                    b.Navigation("LoanRequest");
                 });
 
             modelBuilder.Entity("GameShelf.Server.Models.LoanRequest", b =>

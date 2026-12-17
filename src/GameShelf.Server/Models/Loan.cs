@@ -12,4 +12,7 @@ public class Loan
     public DateOnly ReturnDate { get; set; }
     public bool IsExtended { get; set; }
     public DateOnly? ReturnedOn { get; set; }
+    // The approved request this loan was created from; null for loans without a request
+    public int? LoanRequestId { get; set; }
+    public LoanRequest? LoanRequest { get; set; }
 }
