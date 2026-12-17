@@ -1,10 +1,12 @@
 using System.Text.Json.Serialization;
 using GameShelf.Server.Data;
 using GameShelf.Server.Features.Auth;
+using GameShelf.Server.Features.Catalogue;
 using GameShelf.Server.Features.Collection;
 using GameShelf.Server.Features.Members;
 using GameShelf.Server.Features.Shelves;
 using GameShelf.Server.Features.Wishlist;
+using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -29,8 +31,17 @@ builder.Services.AddControllers()
 builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
 
+// Repositories: the only classes that use GameShelfDbContext
+builder.Services.AddScoped<ICollectionRecordRepository, CollectionRecordRepository>();
+builder.Services.AddScoped<IGameRepository, GameRepository>();
+builder.Services.AddScoped<IMemberRepository, MemberRepository>();
+builder.Services.AddScoped<ISeedRepository, SeedRepository>();
+builder.Services.AddScoped<IShelfRepository, ShelfRepository>();
+builder.Services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
+
 // Features (registreer hier nieuwe services uit Features/<Domein>/)
 builder.Services.AddGameShelfAuth(builder.Configuration);
+builder.Services.AddScoped<ICatalogueService, CatalogueService>();
 builder.Services.AddScoped<ICollectionService, CollectionService>();
 builder.Services.AddScoped<IShelvesService, ShelvesService>();
 builder.Services.AddScoped<IMembersService, MembersService>();
@@ -79,6 +90,9 @@ app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("/index.html");
 
 await AuthRoleSeeder.TryEnsureRolesAsync(app.Services, app.Logger);
+// Demodata alleen lokaal, nooit in productie
+if (app.Environment.IsDevelopment())
+    await DevSeeder.TrySeedAsync(app.Services, app.Logger);
 
 app.Run();
 

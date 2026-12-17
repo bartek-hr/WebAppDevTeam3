@@ -17,7 +17,7 @@ where IsFulfilled is true.
 
 ## Architecture
 
-Controller -> Service -> Database
+Controller -> Service -> Repository -> Database
 
 DTOs are used for JSON communication between
 the frontend and backend.
@@ -26,7 +26,7 @@ the frontend and backend.
 
 - WishlistController.cs: Handles HTTP requests.
 - IWishlistService.cs: Defines the service contract.
-- WishlistService.cs: Contains business logic and EF Core queries.
+- WishlistService.cs: Contains business logic. The EF Core queries are in Repositories/WishlistItemRepository.cs.
 - WishlistDtos.cs: Contains request and response DTOs.
 
 ## Endpoints
