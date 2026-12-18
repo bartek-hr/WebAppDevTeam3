@@ -54,7 +54,7 @@ public sealed class LendingService(
         if (game is null)
             return ServiceResult<BoxDto>.NotFound("Deze game staat niet in de catalogus.");
 
-        // De game hoeft niet in de collectie van de eigenaar te staan (casus)
+        // The game does not have to be in the owner's collection (case)
         var box = new Box { OwnerId = callerId, GameId = game.Id, Condition = condition };
         await boxRepository.AddAsync(box, cancellationToken);
         return ServiceResult<BoxDto>.Created(box.ToDto(false, game));
@@ -167,7 +167,7 @@ public sealed class LendingService(
         if (await loanRequestRepository.HasApprovedAwaitingLoanAsync(loanRequest.BoxId, cancellationToken))
             return ServiceResult<LoanRequestDto>.Conflict(ApprovedAwaitingLoan);
 
-        // Goedkeuren wijst de andere openstaande aanvragen op de doos af (casus)
+        // Approving rejects the other pending requests for the box (case)
         loanRequest.Status = LoanRequestStatus.Approved;
         var otherPending = await loanRequestRepository.FindPendingForBoxAsync(
             loanRequest.BoxId,
@@ -198,7 +198,7 @@ public sealed class LendingService(
         if (loanRequest.Status == LoanRequestStatus.Rejected)
             return ServiceResult<LoanRequestDto>.Conflict(AlreadyDecided);
 
-        // Afwijzen trekt ook een goedkeuring in, zolang de doos nog niet is overgedragen
+        // Rejecting also withdraws an approval, as long as the box has not been handed over
         if (loanRequest.Status == LoanRequestStatus.Approved
             && await loanRepository.HasLoanForRequestAsync(loanRequest.Id, cancellationToken))
             return ServiceResult<LoanRequestDto>.Conflict("Deze aanvraag is al een lening en kan niet meer worden ingetrokken.");

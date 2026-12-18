@@ -2,10 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace GameShelf.Server.Features.Catalogue;
 
-// Het antwoord is GameDto uit Features/Collection: één vorm voor een game in de hele API
+// The response is GameDto from Features/Collection: one shape for a game across the whole API
 
-// Dezelfde grenzen en meldingen als het formulier in de frontend (features/catalogue/gameSchema.ts).
-// De velden zijn nullable, zodat een ontbrekend veld onze eigen melding geeft.
+// The same limits and messages as the form in the frontend (features/catalogue/gameSchema.ts).
+// The fields are nullable, so a missing field gives our own message.
 public sealed record CreateGameRequest(
     [Required(ErrorMessage = "Vul een titel in")]
     [StringLength(200, ErrorMessage = "Maximaal 200 tekens")]
@@ -15,7 +15,7 @@ public sealed record CreateGameRequest(
     [StringLength(100, ErrorMessage = "Maximaal 100 tekens")]
     string? Publisher,
 
-    // De bovengrens (volgend jaar) hangt van vandaag af en staat daarom in de service
+    // The upper limit (next year) depends on today, so it lives in the service
     [Required(ErrorMessage = "Vul een jaartal in")]
     int? ReleaseYear,
 

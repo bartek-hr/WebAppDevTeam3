@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace GameShelf.Server.Models;
 
-// De namen zijn gelijk aan de waarden in src/types/index.ts en worden als tekst opgeslagen
+// The names equal the values in src/types/index.ts and are stored as text
 public enum LoanRequestStatus { Pending, Approved, Rejected }
 
 public class LoanRequest

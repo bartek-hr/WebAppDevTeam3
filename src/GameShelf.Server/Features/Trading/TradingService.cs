@@ -20,7 +20,7 @@ public sealed class TradingService(
     IMemberRepository memberRepository,
     TimeProvider timeProvider) : ITradingService
 {
-    // Een open bod is geldig op de dag zelf en de 14 dagen erna
+    // An open offer is valid on the day itself and the 14 days after it
     public const int OfferValidityDays = 14;
 
     public async Task<IReadOnlyList<OfferOverviewDto>> GetMyOffersAsync(
@@ -59,7 +59,7 @@ public sealed class TradingService(
         if (askedGame is null)
             return ServiceResult<OfferDto>.NotFound("Deze game staat niet in de catalogus.");
 
-        // Geen bezitscheck: ruilen gaat op vertrouwen (casus)
+        // No ownership check: trading is based on trust (case)
         var offer = new Offer
         {
             WishlistItemId = item.Id,
@@ -97,13 +97,13 @@ public sealed class TradingService(
         offer.Status = OfferStatus.Accepted;
         offer.WishlistItem.IsFulfilled = true;
 
-        // De andere open biedingen van de bieder voor dezelfde game vervallen (casus)
+        // The bidder's other open offers for the same game lapse (case)
         var others = await offerRepository.FindOtherOpenByBidderForGameAsync(
             offer.Id, offer.OfferedById, offer.WishlistItem.GameId, cancellationToken);
         foreach (var other in others)
             other.Status = OfferStatus.Cancelled;
 
-        // Het item is vervuld, dus de open biedingen van anderen erop worden afgewezen
+        // The item is fulfilled, so the open offers of others on it are rejected
         var competing = await offerRepository.FindOpenByOtherBiddersForItemAsync(
             offer.WishlistItemId, offer.OfferedById, cancellationToken);
         foreach (var other in competing)

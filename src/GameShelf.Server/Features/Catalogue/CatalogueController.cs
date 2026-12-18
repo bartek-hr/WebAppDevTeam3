@@ -3,13 +3,13 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GameShelf.Server.Features.Catalogue;
 
-// Elk lid leest dezelfde catalogus en mag een ontbrekende game toevoegen
+// Every member reads the same catalogue and may add a missing game
 [ApiController]
 [Authorize]
 [Route("api/games")]
 public sealed class CatalogueController(ICatalogueService catalogueService) : ControllerBase
 {
-    // GET /api/games?q=catan&category=Strategie&players=4 (dezelfde namen als de filters in de frontend)
+    // GET /api/games?q=catan&category=Strategie&players=4 (the same names as the filters in the frontend)
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? q,

@@ -154,7 +154,7 @@ public static class AuthServiceCollectionExtensions
 {
     public static IServiceCollection AddGameShelfAuth(this IServiceCollection services, IConfiguration configuration)
     {
-        // Identity zonder cookie-redirects, zodat ongeauthenticeerde API-calls altijd 401 JSON teruggeven
+        // Identity without cookie redirects, so unauthenticated API calls always get 401 JSON
         services
             .AddIdentityCore<Member>(options =>
             {
@@ -172,7 +172,7 @@ public static class AuthServiceCollectionExtensions
         // After AddIdentityCore, so that it replaces the default hasher (PBKDF2)
         services.AddScoped<IPasswordHasher<Member>, BcryptPasswordHasher>();
 
-        // JWT-configuratie eenmalig binden en valideren zodat tekenen en verifiëren altijd exact dezelfde instellingen gebruiken
+        // Bind and validate the JWT configuration once, so signing and verifying always use exactly the same settings
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
         jwtOptions.Validate();
         services.AddSingleton(Options.Create(jwtOptions));
@@ -201,7 +201,7 @@ public static class AuthServiceCollectionExtensions
                     NameClaimType = ClaimTypes.Name,
                     RoleClaimType = ClaimTypes.Role,
                 };
-                // Synchroniseer bestaan en Identity-rollen uit de database zodat /me en CommitteeOnly nooit uiteenlopen
+                // Sync existence and Identity roles from the database so /me and CommitteeOnly never diverge
                 options.Events = new JwtBearerEvents
                 {
                     OnTokenValidated = async context =>

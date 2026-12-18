@@ -539,7 +539,7 @@ public class ShelvesAndMembersTests
         Assert.NotNull(members);
         Assert.Equal(3, members.Count);
 
-        // Enige bron van waarheid is de Identity-rol Committee (Member.IsCommittee-kolom alleen telt niet)
+        // The only source of truth is the Identity role Committee (the Member.IsCommittee column alone does not count)
         var sanneDto = Assert.Single(members, m => m.Id == sanne.Id);
         Assert.Equal("sanne", sanneDto.UserName);
         Assert.Equal("sanne@gameshelf.test", sanneDto.Email);
@@ -586,7 +586,7 @@ public class ShelvesAndMembersTests
 
         var sanneClient = factory.CreateAuthenticatedClient(sanne.Id);
 
-        // Null rating, note en boxImageUrl worden weggelaten in shelf detail JSON (gelijk aan #44)
+        // Null rating, note and boxImageUrl are omitted in the shelf detail JSON (same as #44)
         var rawDetailJson = await sanneClient.GetStringAsync($"/api/shelves/{shelfId}");
         using (var doc = JsonDocument.Parse(rawDetailJson))
         {
@@ -596,7 +596,7 @@ public class ShelvesAndMembersTests
             Assert.False(recEl.GetProperty("game").TryGetProperty("boxImageUrl", out _));
         }
 
-        // PUT op niet-bestaande plank geeft 404
+        // PUT on a non-existent shelf gives 404
         var missingUpdate = await sanneClient.PutAsJsonAsync("/api/shelves/99999", new
         {
             name = "Bestaat niet",
@@ -605,7 +605,7 @@ public class ShelvesAndMembersTests
         });
         Assert.Equal(HttpStatusCode.NotFound, missingUpdate.StatusCode);
 
-        // Verwijderen van plank wist ook de koppelingen op het collectie-record
+        // Deleting a shelf also deletes the links on the collection record
         var deleteResp = await sanneClient.DeleteAsync($"/api/shelves/{shelfId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResp.StatusCode);
 

@@ -1,6 +1,6 @@
 namespace GameShelf.Server.Shared;
 
-// De club zit in Nederland: "vandaag" is de Nederlandse datum, waar de server ook draait
+// The club is in the Netherlands: "today" is the Dutch date, wherever the server runs
 public static class ClubClock
 {
     public static readonly TimeZoneInfo TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");

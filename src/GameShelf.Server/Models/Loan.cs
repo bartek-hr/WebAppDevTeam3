@@ -1,6 +1,6 @@
 namespace GameShelf.Server.Models;
 
-// Of een lening te laat is wordt berekend uit ReturnDate en ReturnedOn, nooit opgeslagen
+// Whether a loan is late is computed from ReturnDate and ReturnedOn, never stored
 public class Loan
 {
     public int Id { get; set; }
@@ -12,7 +12,7 @@ public class Loan
     public DateOnly ReturnDate { get; set; }
     public bool IsExtended { get; set; }
     public DateOnly? ReturnedOn { get; set; }
-    // De goedgekeurde aanvraag waaruit de lening is gestart
+    // The approved request this loan was started from
     public int? LoanRequestId { get; set; }
     public LoanRequest? LoanRequest { get; set; }
 }

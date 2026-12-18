@@ -18,7 +18,7 @@ public class GameShelfDbContext(DbContextOptions<GameShelfDbContext> options)
     public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
     public DbSet<Offer> Offers => Set<Offer>();
 
-    // Statussen als tekst opslaan, gelijk aan wat de frontend verstuurt
+    // Store statuses as text, the same as what the frontend sends
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<RecordStatus>().HaveConversion<string>().HaveMaxLength(20);
@@ -30,20 +30,20 @@ public class GameShelfDbContext(DbContextOptions<GameShelfDbContext> options)
     {
         base.OnModelCreating(builder);
 
-        // Een plank bevat records uit de collectie. De koppeltabel houdt cascade delete: een record
-        // uit de collectie halen haalt het van elke plank (casus).
+        // A shelf holds records from the collection. The join table keeps cascade delete: removing a record
+        // from the collection takes it off every shelf (case).
         builder.Entity<Shelf>().HasMany(shelf => shelf.Records).WithMany(record => record.Shelves);
 
-        // Verder nergens automatisch meeverwijderen: SQL Server weigert meerdere cascade-paden
-        // (lid -> plank -> koppeltabel en lid -> record -> koppeltabel) en wat er met aanvragen,
-        // leningen of biedingen gebeurt is een regel uit de casus, geen databasegedrag.
+        // No automatic cascading anywhere else: SQL Server refuses multiple cascade paths
+        // (member -> shelf -> join table and member -> record -> join table), and what happens to requests,
+        // loans or offers is a rule from the case, not database behaviour.
         var ownForeignKeys = builder.Model.GetEntityTypes()
             .Where(type => type.ClrType.Namespace == typeof(Game).Namespace)
             .SelectMany(type => type.GetForeignKeys());
         foreach (var foreignKey in ownForeignKeys)
             foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
 
-        // Eén lening per aanvraag
+        // One loan per request
         builder.Entity<Loan>()
             .HasIndex(loan => loan.LoanRequestId)
             .IsUnique()

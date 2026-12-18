@@ -22,7 +22,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GameShelf.Server.Tests.Features;
 
-// Alleen voor deze tests: endpoints om standaard-authorisatie en bestuursbeleid te controleren
+// Only for these tests: endpoints to check the default authorization and the committee policy
 [ApiController]
 [Route("api/test-auth")]
 public class TestAuthController : ControllerBase
@@ -409,7 +409,7 @@ public class AuthTests
             Assert.True(addRoleResult.Succeeded);
         }
 
-        // /api/auth/me berekent isCommittee op basis van de Identity-rol
+        // /api/auth/me computes isCommittee from the Identity role
         using (var meRequest = AuthorizedRequest(HttpMethod.Get, "/api/auth/me", registered.Token))
         {
             var meResponse = await client.SendAsync(meRequest);
@@ -419,7 +419,7 @@ public class AuthTests
             Assert.True(me.IsCommittee);
         }
 
-        // Opnieuw inloggen geeft een JWT met de Committee-rol en isCommittee: true
+        // Logging in again gives a JWT with the Committee role and isCommittee: true
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new
         {
             userNameOrEmail = "bestuurder",
@@ -437,7 +437,7 @@ public class AuthTests
         var allowed = await client.SendAsync(committeeRequest);
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
 
-        // Ook met de bestaande token geldt promotie direct en na degradatie wordt 403 direct afgedwongen
+        // Even with the existing token the promotion applies at once, and after demotion 403 is enforced at once
         using (var oldTokenAllowedReq = AuthorizedRequest(HttpMethod.Get, "/api/test-auth/committee", registered.Token))
         {
             var oldTokenAllowed = await client.SendAsync(oldTokenAllowedReq);
@@ -483,7 +483,7 @@ public class AuthTests
         var claims = new[] { new Claim(JwtRegisteredClaimNames.Sub, registered.Member.Id) };
         var handler = new JwtSecurityTokenHandler();
 
-        // Verkeerde sleutel
+        // Wrong key
         var wrongKeyCreds = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes("een-compleet-andere-geheime-sleutel-van-32-plus-bytes!")),
             SecurityAlgorithms.HmacSha256);
@@ -498,7 +498,7 @@ public class AuthTests
         using (var req = AuthorizedRequest(HttpMethod.Get, "/api/auth/me", wrongKeyToken))
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(req)).StatusCode);
 
-        // Verlopen token (voorbij 1 min clock skew)
+        // Expired token (past the 1 min clock skew)
         var validCreds = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key)),
             SecurityAlgorithms.HmacSha256);
@@ -513,7 +513,7 @@ public class AuthTests
         using (var req = AuthorizedRequest(HttpMethod.Get, "/api/auth/me", expiredToken))
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(req)).StatusCode);
 
-        // Ongetekend token (alg: none)
+        // Unsigned token (alg: none)
         var unsignedToken = handler.WriteToken(new JwtSecurityToken(
             issuer: jwtOptions.Issuer,
             audience: jwtOptions.Audience,

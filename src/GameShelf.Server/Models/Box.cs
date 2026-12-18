@@ -1,6 +1,6 @@
 namespace GameShelf.Server.Models;
 
-// De fysieke doos op de uitleenlijst; staat los van de collectie van de eigenaar
+// The physical box on the lending list; separate from the owner's collection
 public class Box
 {
     public int Id { get; set; }
@@ -9,6 +9,6 @@ public class Box
     public int GameId { get; set; }
     public Game Game { get; set; } = null!;
     public string Condition { get; set; } = "";
-    // Van de uitleenlijst gehaald; de rij blijft voor de aanvragen en leningen
+    // Removed from the lending list; the row stays for the requests and loans
     public bool IsRemoved { get; set; }
 }

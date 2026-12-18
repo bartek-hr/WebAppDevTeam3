@@ -6,7 +6,7 @@ namespace GameShelf.Server.Tests.Infrastructure;
 
 public class DatabaseModelTests
 {
-    // Het model bouwen en valideren maakt geen verbinding met de database
+    // Building and validating the model does not connect to the database
     private static GameShelfDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<GameShelfDbContext>().UseSqlServer("Server=unused").Options);
 

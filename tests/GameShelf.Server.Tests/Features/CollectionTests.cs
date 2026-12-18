@@ -259,7 +259,7 @@ public sealed class CollectionTests : IDisposable
             db.Games.AddRange(g1, g2, g3, g4);
             db.SaveChanges();
 
-            // Lid zit al op 3 lopende campagnes; eerste keer spelen wordt Played en botst niet met de limiet
+            // The member already has 3 campaigns in progress; playing for the first time becomes Played and does not hit the limit
             db.CollectionRecords.AddRange(
                 new CollectionRecord { OwnerId = m1.Id, GameId = g1.Id, Status = RecordStatus.InProgress, Plays = 4 },
                 new CollectionRecord { OwnerId = m1.Id, GameId = g2.Id, Status = RecordStatus.InProgress, Plays = 2 },
@@ -386,7 +386,7 @@ public sealed class CollectionTests : IDisposable
 
         using var m1Client = CreateClientFor("m1");
 
-        // 4e campagne starten wordt geweigerd
+        // Starting a 4th campaign is refused
         var fourth = await m1Client.PutAsJsonAsync(
             $"/api/collection/{fourthRecordId}",
             new { status = "InProgress", plays = 0 });
@@ -395,20 +395,20 @@ public sealed class CollectionTests : IDisposable
             "Maak eerst een campagne af: maximaal 3 campagnes tegelijk.",
             await ReadErrorMessageAsync(fourth));
 
-        // Bestaande lopende campagne bijwerken blijft toegestaan
+        // Updating an existing campaign in progress stays allowed
         var updateExisting = await m1Client.PutAsJsonAsync(
             $"/api/collection/{existingCampaignId}",
             new { status = "InProgress", plays = 4, note = "Scenario 5" });
         Assert.Equal(HttpStatusCode.OK, updateExisting.StatusCode);
 
-        // Ander lid heeft eigen limiet
+        // Another member has their own limit
         using var m2Client = CreateClientFor("m2");
         var otherStart = await m2Client.PutAsJsonAsync(
             $"/api/collection/{otherMemberRecordId}",
             new { status = "InProgress", plays = 0 });
         Assert.Equal(HttpStatusCode.OK, otherStart.StatusCode);
 
-        // Na afronden van één campagne mag de 4e wel starten
+        // After finishing one campaign the 4th may start
         var finishOne = await m1Client.PutAsJsonAsync(
             $"/api/collection/{existingCampaignId}",
             new { status = "Played", plays = 4 });
@@ -519,12 +519,12 @@ public sealed class CollectionTests : IDisposable
         var deleteResponse = await client.DeleteAsync($"/api/collection/{targetRecordId}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
 
-        // Record is weg uit de collectie
+        // The record is gone from the collection
         var remaining = await client.GetFromJsonAsync<List<CollectionRecordDto>>("/api/collection", JsonOptions);
         Assert.NotNull(remaining);
         Assert.Equal([keptRecordId], remaining.Select(r => r.Id));
 
-        // Record is van alle planken verwijderd, maar het andere record blijft staan
+        // The record is removed from all shelves, but the other record stays
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
         var shelfOne = await db.Shelves.Include(s => s.Records).SingleAsync(s => s.Id == shelfOneId);

@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Identity;
 
 namespace GameShelf.Server.Models;
 
-// Een lid is het Identity-account zelf; het bestuur is een gewoon lid met extra rechten
+// A member is the Identity account itself; the committee is a regular member with extra rights
 public class Member : IdentityUser
 {
-    // Legacy kolom uit InitialCreate; de Identity-rol AuthRoles.Committee ("Committee") is leidend.
+    // Legacy column from InitialCreate; the Identity role AuthRoles.Committee ("Committee") is leading.
     public bool IsCommittee { get; set; }
 }
