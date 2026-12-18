@@ -10,6 +10,7 @@ using GameShelf.Server.Features.Trading;
 using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -65,9 +66,14 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Onverwachte fout: 500 zonder details naar buiten; de exception staat in de log
+// Onverwachte fout: 500 zonder details naar buiten; de exception staat in de log.
+// Een gelijktijdige wijziging (RowVersion of unieke index) wordt een 409.
 app.UseExceptionHandler(errorApp => errorApp.Run(context =>
-    context.Response.WriteAsJsonAsync(ApiError.ForStatus(500))));
+{
+    var (statusCode, error) = UnhandledErrors.ToResponse(context.Features.Get<IExceptionHandlerFeature>()?.Error);
+    context.Response.StatusCode = statusCode;
+    return context.Response.WriteAsJsonAsync(error);
+}));
 // Foutstatus zonder inhoud (bijv. 401, 403 of 404 van het framework) krijgt ook een melding
 app.UseStatusCodePages(context =>
     context.HttpContext.Response.WriteAsJsonAsync(ApiError.ForStatus(context.HttpContext.Response.StatusCode)));

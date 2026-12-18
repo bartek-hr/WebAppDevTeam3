@@ -2,84 +2,16 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using GameShelf.Server.Data;
 using GameShelf.Server.Features.Trading;
 using GameShelf.Server.Models;
 using GameShelf.Server.Shared;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Hosting;
+using GameShelf.Server.Tests.Infrastructure;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace GameShelf.Server.Tests.Features;
-
-// Deterministic clock: local time equals UTC, so tests control exactly which day it is
-internal sealed class FakeTimeProvider : TimeProvider
-{
-    public DateTimeOffset UtcNow { get; set; } = new(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
-
-    public override DateTimeOffset GetUtcNow() => UtcNow;
-
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-    public DateOnly Today => DateOnly.FromDateTime(UtcNow.UtcDateTime);
-}
-
-internal sealed class TradingApiFactory : WebApplicationFactory<Program>
-{
-    private readonly string _databaseName = $"GameShelfTradingTests-{Guid.NewGuid():N}";
-
-    public FakeTimeProvider Clock { get; } = new();
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        builder.ConfigureServices(services =>
-        {
-            services.RemoveAll<DbContextOptions<GameShelfDbContext>>();
-            services.RemoveAll<DbContextOptions>();
-            services.RemoveAll<IDbContextOptionsConfiguration<GameShelfDbContext>>();
-            services.AddDbContext<GameShelfDbContext>(options =>
-                options.UseInMemoryDatabase(_databaseName));
-
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(Clock);
-
-            // Reuses the header-based test handler of the shelves tests
-            services.AddAuthentication(options =>
-                {
-                    options.DefaultAuthenticateScheme = ShelvesTestAuthHandler.SchemeName;
-                    options.DefaultChallengeScheme = ShelvesTestAuthHandler.SchemeName;
-                })
-                .AddScheme<AuthenticationSchemeOptions, ShelvesTestAuthHandler>(ShelvesTestAuthHandler.SchemeName, _ => { });
-        });
-    }
-
-    public async Task SeedAsync(Func<GameShelfDbContext, Task> seed)
-    {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-        await seed(db);
-        await db.SaveChangesAsync();
-    }
-
-    public async Task<T> QueryAsync<T>(Func<GameShelfDbContext, Task<T>> query)
-    {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-        return await query(db);
-    }
-
-    public HttpClient CreateAuthenticatedClient(string userId)
-    {
-        var client = CreateClient();
-        client.DefaultRequestHeaders.Add(ShelvesTestAuthHandler.UserIdHeader, userId);
-        return client;
-    }
-}
 
 public class TradingTests
 {
@@ -102,7 +34,7 @@ public class TradingTests
         Game Azul,
         Game Catan);
 
-    private static async Task<Scenario> SeedScenarioAsync(TradingApiFactory factory)
+    private static async Task<Scenario> SeedScenarioAsync(TestApiFactory factory)
     {
         // The legacy IsCommittee flag is set on the bidder and unset on the committee member on purpose:
         // only the Identity role may decide isCommittee
@@ -163,10 +95,10 @@ public class TradingTests
     private static async Task<string?> ReadErrorAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ApiError>(JsonOptions))?.Message;
 
-    private static Task<Offer> LoadOfferAsync(TradingApiFactory factory, int id) =>
+    private static Task<Offer> LoadOfferAsync(TestApiFactory factory, int id) =>
         factory.QueryAsync(db => db.Offers.AsNoTracking().SingleAsync(offer => offer.Id == id));
 
-    private static Task<WishlistItem> LoadItemAsync(TradingApiFactory factory, int id) =>
+    private static Task<WishlistItem> LoadItemAsync(TestApiFactory factory, int id) =>
         factory.QueryAsync(db => db.WishlistItems.AsNoTracking().SingleAsync(item => item.Id == id));
 
     // ---------- Auth ----------
@@ -174,7 +106,7 @@ public class TradingTests
     [Fact]
     public async Task Every_endpoint_requires_authentication()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var client = factory.CreateClient();
 
         var responses = new[]
@@ -198,7 +130,7 @@ public class TradingTests
     [Fact]
     public async Task Create_offer_returns_201_without_location_and_needs_no_collection_record()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var scenario = await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(BidderId);
 
@@ -228,7 +160,7 @@ public class TradingTests
     [Fact]
     public async Task Create_offer_allows_asking_the_same_game_on_several_wishlist_items()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var scenario = await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(BidderId);
 
@@ -245,7 +177,7 @@ public class TradingTests
     [Fact]
     public async Task Create_offer_for_unknown_wishlist_item_returns_404_even_with_empty_body()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(BidderId);
 
@@ -258,7 +190,7 @@ public class TradingTests
     [Fact]
     public async Task Create_offer_on_own_wishlist_item_returns_403_even_with_empty_body()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var scenario = await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(OwnerId);
 
@@ -269,9 +201,9 @@ public class TradingTests
     }
 
     [Fact]
-    public async Task Create_offer_on_fulfilled_wishlist_item_returns_400_even_with_empty_body()
+    public async Task Create_offer_on_fulfilled_wishlist_item_returns_409_even_with_empty_body()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var scenario = await SeedScenarioAsync(factory);
         await factory.SeedAsync(async db =>
         {
@@ -282,7 +214,7 @@ public class TradingTests
 
         var response = await client.PostAsJsonAsync($"/api/wishlist-items/{scenario.OwnerWingspan.Id}/offers", new { });
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("Dit item is al vervuld en neemt geen biedingen meer aan.", await ReadErrorAsync(response));
     }
 
@@ -293,7 +225,7 @@ public class TradingTests
     [InlineData("""{"askedGameId":-3}""")]
     public async Task Create_offer_without_positive_asked_game_returns_400(string body)
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var scenario = await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(BidderId);
 
@@ -309,7 +241,7 @@ public class TradingTests
     [Fact]
     public async Task Create_offer_for_unknown_asked_game_returns_404()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var scenario = await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(BidderId);
 
@@ -325,7 +257,7 @@ public class TradingTests
     [Fact]
     public async Task Overview_returns_received_and_sent_offers_with_nested_details_and_hides_third_party_offers()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var today = factory.Clock.Today;
         var received = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today);
@@ -370,7 +302,7 @@ public class TradingTests
     [Fact]
     public async Task Overview_orders_newest_first_then_by_highest_id()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var today = factory.Clock.Today;
         var oldest = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today.AddDays(-2));
@@ -394,7 +326,7 @@ public class TradingTests
     [Fact]
     public async Task Overview_computes_is_valid_for_every_status()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var today = factory.Clock.Today;
         var openValid = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today);
@@ -421,6 +353,26 @@ public class TradingTests
         Assert.Equal(OfferStatus.Accepted, offers.Single(o => o.Id == accepted.Id).Status);
     }
 
+    [Fact]
+    public async Task Open_offer_on_a_fulfilled_item_is_not_valid()
+    {
+        await using var factory = new TestApiFactory();
+        var s = await SeedScenarioAsync(factory);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        await factory.SeedAsync(async db =>
+        {
+            db.Offers.Add(offer);
+            (await db.WishlistItems.SingleAsync(item => item.Id == s.OwnerWingspan.Id)).IsFulfilled = true;
+        });
+
+        var offers = await factory.CreateAuthenticatedClient(BidderId)
+            .GetFromJsonAsync<List<OfferOverviewDto>>("/api/offers", JsonOptions);
+
+        var dto = offers!.Single(o => o.Id == offer.Id);
+        Assert.Equal(OfferStatus.Open, dto.Status);
+        Assert.False(dto.IsValid);
+    }
+
     // ---------- Expiry boundary ----------
 
     [Theory]
@@ -428,7 +380,7 @@ public class TradingTests
     [InlineData(15, false)]
     public async Task Offer_is_valid_through_day_14_and_expired_from_day_15(int daysAfterCreation, bool expectedValid)
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var createdOn = factory.Clock.Today;
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, createdOn);
@@ -454,7 +406,7 @@ public class TradingTests
         }
         else
         {
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             Assert.Contains("verlopen", await ReadErrorAsync(response));
             Assert.Equal(OfferStatus.Open, (await LoadOfferAsync(factory, offer.Id)).Status);
             Assert.False((await LoadItemAsync(factory, s.OwnerWingspan.Id)).IsFulfilled);
@@ -466,7 +418,7 @@ public class TradingTests
     [Fact]
     public async Task Accept_unknown_offer_returns_404()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(OwnerId);
 
@@ -481,7 +433,7 @@ public class TradingTests
     [InlineData(ThirdId)]
     public async Task Accept_by_non_owner_returns_403(string callerId)
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
         await factory.SeedAsync(db =>
@@ -502,9 +454,9 @@ public class TradingTests
     [InlineData(OfferStatus.Accepted)]
     [InlineData(OfferStatus.Rejected)]
     [InlineData(OfferStatus.Cancelled)]
-    public async Task Accept_non_open_offer_returns_400(OfferStatus status)
+    public async Task Accept_non_open_offer_returns_409(OfferStatus status)
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today, status);
         await factory.SeedAsync(db =>
@@ -516,15 +468,15 @@ public class TradingTests
 
         var response = await client.PostAsync($"/api/offers/{offer.Id}/accept", null);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("Alleen een open bod kan worden geaccepteerd.", await ReadErrorAsync(response));
         Assert.False((await LoadItemAsync(factory, s.OwnerWingspan.Id)).IsFulfilled);
     }
 
     [Fact]
-    public async Task Accept_offer_on_already_fulfilled_item_returns_400()
+    public async Task Accept_offer_on_already_fulfilled_item_returns_409()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
         await factory.SeedAsync(async db =>
@@ -537,15 +489,15 @@ public class TradingTests
 
         var response = await client.PostAsync($"/api/offers/{offer.Id}/accept", null);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("Dit verlanglijstitem is al vervuld.", await ReadErrorAsync(response));
         Assert.Equal(OfferStatus.Open, (await LoadOfferAsync(factory, offer.Id)).Status);
     }
 
     [Fact]
-    public async Task Accept_fulfills_item_and_cancels_only_the_bidders_competing_open_offers()
+    public async Task Accept_fulfills_item_cancels_the_bidders_competing_offers_and_rejects_other_bidders()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var today = factory.Clock.Today;
         var target = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today);
@@ -578,12 +530,15 @@ public class TradingTests
         Assert.Equal(OfferStatus.Cancelled, (await LoadOfferAsync(factory, sameItem.Id)).Status);
         Assert.Equal(OfferStatus.Cancelled, (await LoadOfferAsync(factory, sameGameElsewhere.Id)).Status);
         Assert.Equal(OfferStatus.Open, (await LoadOfferAsync(factory, otherGame.Id)).Status);
-        Assert.Equal(OfferStatus.Open, (await LoadOfferAsync(factory, otherBidder.Id)).Status);
+        // The item is fulfilled, so another bidder's open offer on it is rejected and no longer valid
+        Assert.Equal(OfferStatus.Rejected, (await LoadOfferAsync(factory, otherBidder.Id)).Status);
+        var bidderView = await factory.CreateAuthenticatedClient(ThirdId)
+            .GetFromJsonAsync<List<OfferOverviewDto>>("/api/offers", JsonOptions);
+        Assert.False(bidderView!.Single(o => o.Id == otherBidder.Id).IsValid);
 
-        // The other bidder's offer stays open, but the item is fulfilled so it can no longer be accepted
         var retry = await ownerClient.PostAsync($"/api/offers/{otherBidder.Id}/accept", null);
-        Assert.Equal(HttpStatusCode.BadRequest, retry.StatusCode);
-        Assert.Equal(OfferStatus.Open, (await LoadOfferAsync(factory, otherBidder.Id)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, retry.StatusCode);
+        Assert.Equal(OfferStatus.Rejected, (await LoadOfferAsync(factory, otherBidder.Id)).Status);
     }
 
     // ---------- Reject ----------
@@ -591,7 +546,7 @@ public class TradingTests
     [Fact]
     public async Task Reject_unknown_offer_returns_404()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(OwnerId);
 
@@ -606,7 +561,7 @@ public class TradingTests
     [InlineData(ThirdId)]
     public async Task Reject_by_non_owner_returns_403(string callerId)
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
         await factory.SeedAsync(db =>
@@ -627,9 +582,9 @@ public class TradingTests
     [InlineData(OfferStatus.Accepted)]
     [InlineData(OfferStatus.Rejected)]
     [InlineData(OfferStatus.Cancelled)]
-    public async Task Reject_non_open_offer_returns_400(OfferStatus status)
+    public async Task Reject_non_open_offer_returns_409(OfferStatus status)
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today, status);
         await factory.SeedAsync(db =>
@@ -641,7 +596,7 @@ public class TradingTests
 
         var response = await client.PostAsync($"/api/offers/{offer.Id}/reject", null);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("Alleen een open bod kan worden afgewezen.", await ReadErrorAsync(response));
         Assert.Equal(status, (await LoadOfferAsync(factory, offer.Id)).Status);
     }
@@ -649,7 +604,7 @@ public class TradingTests
     [Fact]
     public async Task Reject_open_offer_by_owner_marks_it_rejected_and_keeps_item_unfulfilled()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
         await factory.SeedAsync(db =>
@@ -675,7 +630,7 @@ public class TradingTests
     [Fact]
     public async Task Cancel_unknown_offer_returns_404()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedScenarioAsync(factory);
         var client = factory.CreateAuthenticatedClient(BidderId);
 
@@ -690,7 +645,7 @@ public class TradingTests
     [InlineData(ThirdId)]
     public async Task Cancel_by_non_bidder_returns_403(string callerId)
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
         await factory.SeedAsync(db =>
@@ -711,9 +666,9 @@ public class TradingTests
     [InlineData(OfferStatus.Accepted)]
     [InlineData(OfferStatus.Rejected)]
     [InlineData(OfferStatus.Cancelled)]
-    public async Task Cancel_non_open_offer_returns_400(OfferStatus status)
+    public async Task Cancel_non_open_offer_returns_409(OfferStatus status)
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today, status);
         await factory.SeedAsync(db =>
@@ -725,7 +680,7 @@ public class TradingTests
 
         var response = await client.PostAsync($"/api/offers/{offer.Id}/cancel", null);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("Alleen een open bod kan worden geannuleerd.", await ReadErrorAsync(response));
         Assert.Equal(status, (await LoadOfferAsync(factory, offer.Id)).Status);
     }
@@ -733,7 +688,7 @@ public class TradingTests
     [Fact]
     public async Task Cancel_open_offer_by_bidder_marks_it_cancelled()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
         await factory.SeedAsync(db =>
@@ -759,7 +714,7 @@ public class TradingTests
     [Fact]
     public async Task Json_contract_uses_date_only_strings_string_enums_and_omits_null_note()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
         await factory.SeedAsync(db =>
@@ -785,9 +740,30 @@ public class TradingTests
     }
 
     [Fact]
+    public async Task Changing_the_game_of_a_wishlist_item_with_offers_returns_409()
+    {
+        await using var factory = new TestApiFactory();
+        var s = await SeedScenarioAsync(factory);
+        await factory.SeedAsync(db =>
+        {
+            db.Offers.Add(NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today));
+            return Task.CompletedTask;
+        });
+        var client = factory.CreateAuthenticatedClient(OwnerId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/wishlist/{s.OwnerWingspan.Id}",
+            new { gameId = s.Azul.Id, priority = 1 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.False(string.IsNullOrWhiteSpace(await ReadErrorAsync(response)));
+        Assert.Equal(s.Wingspan.Id, (await LoadItemAsync(factory, s.OwnerWingspan.Id)).GameId);
+    }
+
+    [Fact]
     public async Task Deleting_a_wishlist_item_with_offers_returns_409()
     {
-        await using var factory = new TradingApiFactory();
+        await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         await factory.SeedAsync(db =>
         {

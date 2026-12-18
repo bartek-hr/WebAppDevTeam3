@@ -24,6 +24,7 @@ public sealed class LoanRequestRepository(GameShelfDbContext db) : ILoanRequestR
     public Task<List<LoanRequest>> GetForMemberAsync(string memberId, CancellationToken cancellationToken = default) =>
         db.LoanRequests
             .AsNoTracking()
+            .Include(request => request.Box).ThenInclude(box => box.Game)
             .Where(request => request.RequesterId == memberId || request.Box.OwnerId == memberId)
             .OrderBy(request => request.CreatedOn)
             .ThenBy(request => request.Id)
@@ -31,7 +32,7 @@ public sealed class LoanRequestRepository(GameShelfDbContext db) : ILoanRequestR
 
     public Task<LoanRequest?> FindByIdWithBoxAsync(int id, CancellationToken cancellationToken = default) =>
         db.LoanRequests
-            .Include(request => request.Box)
+            .Include(request => request.Box).ThenInclude(box => box.Game)
             .FirstOrDefaultAsync(request => request.Id == id, cancellationToken);
 
     public Task<bool> HasPendingRequestAsync(int boxId, string requesterId, CancellationToken cancellationToken = default) =>
@@ -55,18 +56,14 @@ public sealed class LoanRequestRepository(GameShelfDbContext db) : ILoanRequestR
         return query.ToListAsync(cancellationToken);
     }
 
-    // Older loans have no LoanRequestId, so they are matched on box, borrower and start date
     public Task<bool> HasApprovedAwaitingLoanAsync(int boxId, CancellationToken cancellationToken = default) =>
-        db.LoanRequests.AnyAsync(
-            request => request.BoxId == boxId
-                && request.Status == LoanRequestStatus.Approved
-                && !db.Loans.Any(loan =>
-                    loan.LoanRequestId == request.Id
-                    || (loan.LoanRequestId == null
-                        && loan.BoxId == request.BoxId
-                        && loan.BorrowerId == request.RequesterId
-                        && loan.StartDate >= request.CreatedOn)),
-            cancellationToken);
+        ApprovedAwaitingLoan(boxId).AnyAsync(cancellationToken);
+
+    // A loan points to the request it was started from; loans without a request never count as a handover
+    internal IQueryable<LoanRequest> ApprovedAwaitingLoan(int boxId) =>
+        db.LoanRequests.Where(request => request.BoxId == boxId
+            && request.Status == LoanRequestStatus.Approved
+            && !db.Loans.Any(loan => loan.LoanRequestId == request.Id));
 
     public Task AddAsync(LoanRequest request, CancellationToken cancellationToken = default)
     {

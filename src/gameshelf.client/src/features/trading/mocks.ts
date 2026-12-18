@@ -82,7 +82,11 @@ export function resetTradingMocks() {
   offers.splice(0, offers.length, ...seedOffers())
 }
 
-const toOfferDto = (offer: OfferRecord): Offer => ({ ...offer, isValid: isOfferValid(offer) })
+// Net als de backend: een bod op een vervuld item is niet meer geldig
+const toOfferDto = (offer: OfferRecord): Offer => {
+  const wishlistItem = wishlistItems.find((item) => item.id === offer.wishlistItemId)
+  return { ...offer, isValid: isOfferValid(offer) && !wishlistItem?.isFulfilled }
+}
 
 const offerNotFound = () => HttpResponse.json({ message: 'Dit bod bestaat niet.' }, { status: 404 })
 
@@ -125,7 +129,7 @@ export const tradingHandlers: HttpHandler[] = [
     if (wishlistItem.isFulfilled) {
       return HttpResponse.json(
         { message: 'Dit item is al vervuld en neemt geen biedingen meer aan.' },
-        { status: 400 },
+        { status: 409 },
       )
     }
     const parsed = offerSchema.safeParse(await request.json())
@@ -172,37 +176,36 @@ export const tradingHandlers: HttpHandler[] = [
     if (offer.status !== 'Open') {
       return HttpResponse.json(
         { message: 'Alleen een open bod kan worden geaccepteerd.' },
-        { status: 400 },
+        { status: 409 },
       )
     }
     if (wishlistItem.isFulfilled) {
       return HttpResponse.json(
         { message: 'Dit verlanglijstitem is al vervuld.' },
-        { status: 400 },
+        { status: 409 },
       )
     }
     if (!isOfferValid(offer)) {
       return HttpResponse.json(
         { message: 'Een verlopen bod kan niet worden geaccepteerd.' },
-        { status: 400 },
+        { status: 409 },
       )
     }
 
     offer.status = 'Accepted'
     wishlistItem.isFulfilled = true
 
-    // Annuleer alle andere open biedingen waarin dezelfde bieder dezelfde game aanbiedt
     for (const other of offers) {
-      if (
-        other.id === offer.id ||
-        other.status !== 'Open' ||
-        other.offeredById !== offer.offeredById
-      ) {
-        continue
-      }
-      const otherItem = wishlistItems.find((item) => item.id === other.wishlistItemId)
-      if (otherItem && otherItem.game.id === wishlistItem.game.id) {
-        other.status = 'Cancelled'
+      if (other.id === offer.id || other.status !== 'Open') continue
+      // Andere open biedingen van dezelfde bieder voor dezelfde gewenste game worden geannuleerd
+      if (other.offeredById === offer.offeredById) {
+        const otherItem = wishlistItems.find((item) => item.id === other.wishlistItemId)
+        if (otherItem && otherItem.game.id === wishlistItem.game.id) {
+          other.status = 'Cancelled'
+        }
+      } else if (other.wishlistItemId === offer.wishlistItemId) {
+        // Het item is vervuld, dus open biedingen van andere leden erop worden afgewezen
+        other.status = 'Rejected'
       }
     }
 
@@ -229,7 +232,7 @@ export const tradingHandlers: HttpHandler[] = [
     if (offer.status !== 'Open') {
       return HttpResponse.json(
         { message: 'Alleen een open bod kan worden afgewezen.' },
-        { status: 400 },
+        { status: 409 },
       )
     }
 
@@ -254,7 +257,7 @@ export const tradingHandlers: HttpHandler[] = [
     if (offer.status !== 'Open') {
       return HttpResponse.json(
         { message: 'Alleen een open bod kan worden geannuleerd.' },
-        { status: 400 },
+        { status: 409 },
       )
     }
 

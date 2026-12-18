@@ -5,6 +5,7 @@ using GameShelf.Server.Shared;
 using GameShelf.Server.Tests.Features;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Tests.Infrastructure;
 
@@ -18,6 +19,12 @@ public class TestErrorsController : ControllerBase
 
     [HttpGet("crash")]
     public IActionResult Crash() => throw new InvalidOperationException("geheim detail");
+
+    [HttpGet("concurrent-change")]
+    public IActionResult ConcurrentChange() => throw new DbUpdateConcurrencyException("rij is gewijzigd");
+
+    [HttpGet("database-error")]
+    public IActionResult DatabaseError() => throw new DbUpdateException("geheim detail", new InvalidOperationException());
 
     [HttpPost("validate")]
     public IActionResult Validate(Input input) => Ok(input);
@@ -44,6 +51,24 @@ public class ErrorHandlingTests(AuthTestFactory factory) : IClassFixture<AuthTes
     public async Task Unhandled_exception_is_500_without_details()
     {
         var response = await _client.GetAsync("/api/test-errors/crash");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal("Er ging iets mis op de server.", await MessageOf(response));
+    }
+
+    [Fact]
+    public async Task Concurrent_change_is_409_with_retry_message()
+    {
+        var response = await _client.GetAsync("/api/test-errors/concurrent-change");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(UnhandledErrors.ConcurrentChangeMessage, await MessageOf(response));
+    }
+
+    [Fact]
+    public async Task Other_database_error_stays_500_without_details()
+    {
+        var response = await _client.GetAsync("/api/test-errors/database-error");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal("Er ging iets mis op de server.", await MessageOf(response));

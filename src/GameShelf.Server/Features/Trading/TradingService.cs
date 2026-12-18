@@ -13,7 +13,7 @@ public interface ITradingService
     Task<ServiceResult<OfferDto>> CancelAsync(string callerId, int offerId, CancellationToken cancellationToken = default);
 }
 
-// Trading returns 400 BadRequest for state conflicts (not 409 like Lending) to match the frontend contract of PR #67
+// Status codes follow Features/README.md: a state conflict is 409 Conflict
 public sealed class TradingService(
     IOfferRepository offerRepository,
     IWishlistItemRepository wishlistItemRepository,
@@ -28,7 +28,7 @@ public sealed class TradingService(
         string memberId,
         CancellationToken cancellationToken = default)
     {
-        var today = Today();
+        var today = timeProvider.ClubToday();
         var offers = await offerRepository.GetForMemberAsync(memberId, cancellationToken);
         var committeeMemberIds = await memberRepository.GetCommitteeMemberIdsAsync(cancellationToken);
 
@@ -51,7 +51,7 @@ public sealed class TradingService(
             return ServiceResult<OfferDto>.Forbidden("Je kunt geen bod doen op je eigen verlanglijstitem.");
 
         if (item.IsFulfilled)
-            return ServiceResult<OfferDto>.BadRequest("Dit item is al vervuld en neemt geen biedingen meer aan.");
+            return ServiceResult<OfferDto>.Conflict("Dit item is al vervuld en neemt geen biedingen meer aan.");
 
         if (request.AskedGameId is not > 0)
             return ServiceResult<OfferDto>.BadRequest("Kies de game die je terugvraagt");
@@ -66,7 +66,7 @@ public sealed class TradingService(
             WishlistItemId = item.Id,
             OfferedById = callerId,
             AskedGameId = askedGame.Id,
-            CreatedOn = Today(),
+            CreatedOn = timeProvider.ClubToday(),
             Status = OfferStatus.Open,
         };
 
@@ -89,13 +89,13 @@ public sealed class TradingService(
             return ServiceResult<OfferDto>.Forbidden("Alleen de eigenaar van het verlanglijstitem kan een bod accepteren.");
 
         if (offer.Status != OfferStatus.Open)
-            return ServiceResult<OfferDto>.BadRequest("Alleen een open bod kan worden geaccepteerd.");
+            return ServiceResult<OfferDto>.Conflict("Alleen een open bod kan worden geaccepteerd.");
 
         if (offer.WishlistItem.IsFulfilled)
-            return ServiceResult<OfferDto>.BadRequest("Dit verlanglijstitem is al vervuld.");
+            return ServiceResult<OfferDto>.Conflict("Dit verlanglijstitem is al vervuld.");
 
-        if (!IsValid(offer, Today()))
-            return ServiceResult<OfferDto>.BadRequest("Een verlopen bod kan niet worden geaccepteerd.");
+        if (!IsValid(offer, timeProvider.ClubToday()))
+            return ServiceResult<OfferDto>.Conflict("Een verlopen bod kan niet worden geaccepteerd.");
 
         offer.Status = OfferStatus.Accepted;
         offer.WishlistItem.IsFulfilled = true;
@@ -106,7 +106,13 @@ public sealed class TradingService(
         foreach (var other in others.Where(other => other.Id != offer.Id))
             other.Status = OfferStatus.Cancelled;
 
-        // One save so accepting, fulfilling and cancelling happen together
+        // The item is fulfilled, so the other bidders' open offers on it are rejected
+        var competing = await offerRepository.FindOpenByOtherBiddersForItemAsync(
+            offer.WishlistItemId, offer.OfferedById, cancellationToken);
+        foreach (var other in competing)
+            other.Status = OfferStatus.Rejected;
+
+        // One save so accepting, fulfilling, cancelling and rejecting happen together
         await offerRepository.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<OfferDto>.Ok(offer.ToDto(false));
@@ -125,7 +131,7 @@ public sealed class TradingService(
             return ServiceResult<OfferDto>.Forbidden("Alleen de eigenaar van het verlanglijstitem kan een bod afwijzen.");
 
         if (offer.Status != OfferStatus.Open)
-            return ServiceResult<OfferDto>.BadRequest("Alleen een open bod kan worden afgewezen.");
+            return ServiceResult<OfferDto>.Conflict("Alleen een open bod kan worden afgewezen.");
 
         offer.Status = OfferStatus.Rejected;
         await offerRepository.SaveChangesAsync(cancellationToken);
@@ -146,7 +152,7 @@ public sealed class TradingService(
             return ServiceResult<OfferDto>.Forbidden("Alleen de bieder kan dit bod annuleren.");
 
         if (offer.Status != OfferStatus.Open)
-            return ServiceResult<OfferDto>.BadRequest("Alleen een open bod kan worden geannuleerd.");
+            return ServiceResult<OfferDto>.Conflict("Alleen een open bod kan worden geannuleerd.");
 
         offer.Status = OfferStatus.Cancelled;
         await offerRepository.SaveChangesAsync(cancellationToken);
@@ -154,10 +160,9 @@ public sealed class TradingService(
         return ServiceResult<OfferDto>.Ok(offer.ToDto(false));
     }
 
-    // Local date, like DateTime.Today in DevSeeder; a UTC server would shift midnight by 1-2 hours relative to Dutch time
-    private DateOnly Today() => DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
-
-    // Validity is computed here and never stored or filtered in a query
+    // Validity is computed here and never stored or filtered in a query; needs the WishlistItem loaded
     private static bool IsValid(Offer offer, DateOnly today) =>
-        offer.Status == OfferStatus.Open && today <= offer.CreatedOn.AddDays(OfferValidityDays);
+        offer.Status == OfferStatus.Open
+        && !offer.WishlistItem.IsFulfilled
+        && today <= offer.CreatedOn.AddDays(OfferValidityDays);
 }

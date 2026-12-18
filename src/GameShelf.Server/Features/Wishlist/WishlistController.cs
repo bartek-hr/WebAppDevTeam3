@@ -69,9 +69,10 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
         {
             return BadRequest(new ApiError(ex.Message));
         }
+        // Fulfilled, or the game cannot change because offers exist: a state conflict
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new ApiError(ex.Message));
+            return Conflict(new ApiError(ex.Message));
         }
     }
 

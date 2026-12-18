@@ -77,6 +77,7 @@ public sealed class LendingController(ILendingService lendingService) : Controll
         return result.ToActionResult();
     }
 
+    // Also revokes an approved request whose box was not handed over yet
     [HttpPost("requests/{id:int}/reject")]
     public async Task<IActionResult> RejectRequest(int id, CancellationToken cancellationToken)
     {

@@ -1,6 +1,7 @@
 using GameShelf.Server.Features.Auth;
 using GameShelf.Server.Models;
 using GameShelf.Server.Repositories;
+using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Identity;
 
 namespace GameShelf.Server.Data;
@@ -200,7 +201,7 @@ public static class DevSeeder
         Dictionary<string, string> memberIds,
         Dictionary<(string Title, string Publisher), int> gameIds)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = TimeProvider.System.ClubToday();
         var cousinBox = new Box
         {
             OwnerId = memberIds["thijs"],
@@ -287,7 +288,7 @@ public static class DevSeeder
         Dictionary<string, string> memberIds,
         Dictionary<(string Title, string Publisher), int> gameIds)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = TimeProvider.System.ClubToday();
         var wish = new WishlistItem
         {
             OwnerId = memberIds["sanne"],

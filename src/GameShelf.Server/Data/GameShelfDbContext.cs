@@ -48,5 +48,13 @@ public class GameShelfDbContext(DbContextOptions<GameShelfDbContext> options)
             .HasIndex(loan => loan.LoanRequestId)
             .IsUnique()
             .HasFilter("[LoanRequestId] IS NOT NULL");
+
+        // At most one accepted offer per wishlist item, also when two accepts race. The plain foreign key
+        // index is declared too, otherwise EF replaces it with this filtered one.
+        builder.Entity<Offer>().HasIndex(offer => offer.WishlistItemId);
+        builder.Entity<Offer>()
+            .HasIndex(offer => offer.WishlistItemId, "IX_Offers_WishlistItemId_Accepted")
+            .IsUnique()
+            .HasFilter("[Status] = 'Accepted'");
     }
 }

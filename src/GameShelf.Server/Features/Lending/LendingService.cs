@@ -16,8 +16,7 @@ public interface ILendingService
     Task<ServiceResult<LoanRequestDto>> RejectRequestAsync(string callerId, int requestId, CancellationToken cancellationToken = default);
 }
 
-// Lending answers state conflicts with 409 Conflict to match the frontend lending/mocks.ts contract
-// (unlike Trading, which uses 400).
+// Status codes follow Features/README.md: a state conflict is 409 Conflict
 public sealed class LendingService(
     IBoxRepository boxRepository,
     ILoanRequestRepository loanRequestRepository,
@@ -33,9 +32,6 @@ public sealed class LendingService(
     private const string NotBoxOwner = "Alleen de eigenaar van de doos kan deze aanvraag goedkeuren of afwijzen.";
     private const string AlreadyDecided = "Over deze aanvraag is al beslist.";
     private const string ApprovedAwaitingLoan = "Er is al een aanvraag goedgekeurd die nog geen lening is.";
-
-    // Same "today" as DevSeeder (DateTime.Today). Note: a server running in UTC rolls over at UTC midnight.
-    private DateOnly Today() => DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
 
     public async Task<IReadOnlyList<BoxDto>> GetBoxesAsync(CancellationToken cancellationToken = default)
     {
@@ -143,10 +139,10 @@ public sealed class LendingService(
             BoxId = box.Id,
             RequesterId = callerId,
             Status = LoanRequestStatus.Pending,
-            CreatedOn = Today(),
+            CreatedOn = timeProvider.ClubToday(),
         };
         await loanRequestRepository.AddAsync(loanRequest, cancellationToken);
-        return ServiceResult<LoanRequestDto>.Created(loanRequest.ToDto());
+        return ServiceResult<LoanRequestDto>.Created(loanRequest.ToDto(box));
     }
 
     public async Task<ServiceResult<LoanRequestDto>> ApproveRequestAsync(
@@ -198,8 +194,17 @@ public sealed class LendingService(
         if (loanRequest.Box.OwnerId != callerId)
             return ServiceResult<LoanRequestDto>.Forbidden(NotBoxOwner);
 
-        if (loanRequest.Status != LoanRequestStatus.Pending)
+        if (loanRequest.Box.IsRemoved)
+            return ServiceResult<LoanRequestDto>.NotFound(BoxNotListed);
+
+        if (loanRequest.Status == LoanRequestStatus.Rejected)
             return ServiceResult<LoanRequestDto>.Conflict(AlreadyDecided);
+
+        // Rejecting an approved request revokes the approval, as long as the box was not handed over yet.
+        // That frees the box for another approval and for removing it from the list.
+        if (loanRequest.Status == LoanRequestStatus.Approved
+            && await loanRepository.HasLoanForRequestAsync(loanRequest.Id, cancellationToken))
+            return ServiceResult<LoanRequestDto>.Conflict("Deze aanvraag is al een lening en kan niet meer worden ingetrokken.");
 
         loanRequest.Status = LoanRequestStatus.Rejected;
         await loanRequestRepository.SaveChangesAsync(cancellationToken);

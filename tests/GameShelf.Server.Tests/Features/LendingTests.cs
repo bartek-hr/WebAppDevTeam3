@@ -1,109 +1,17 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Claims;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using GameShelf.Server.Data;
 using GameShelf.Server.Features.Lending;
 using GameShelf.Server.Models;
 using GameShelf.Server.Shared;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
+using GameShelf.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace GameShelf.Server.Tests.Features;
-
-internal sealed class LendingTestAuthHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
-{
-    public const string SchemeName = "LendingTest";
-    public const string UserIdHeader = "X-Test-UserId";
-
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        if (!Request.Headers.TryGetValue(UserIdHeader, out var values) ||
-            string.IsNullOrWhiteSpace(values.ToString()))
-        {
-            return Task.FromResult(AuthenticateResult.NoResult());
-        }
-
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, values.ToString())], SchemeName);
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
-        return Task.FromResult(AuthenticateResult.Success(ticket));
-    }
-}
-
-// Fixed clock so CreatedOn is deterministic
-internal sealed class LendingFakeTimeProvider : TimeProvider
-{
-    public static readonly DateOnly Today = new(2026, 6, 15);
-
-    public override DateTimeOffset GetUtcNow() => new(2026, 6, 15, 10, 0, 0, TimeSpan.Zero);
-
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-}
-
-internal sealed class LendingApiFactory : WebApplicationFactory<Program>
-{
-    private readonly string _databaseName = $"GameShelfLendingTests-{Guid.NewGuid():N}";
-
-    public TimeProvider Clock { get; } = new LendingFakeTimeProvider();
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        builder.ConfigureServices(services =>
-        {
-            services.RemoveAll<DbContextOptions<GameShelfDbContext>>();
-            services.RemoveAll<DbContextOptions>();
-            services.RemoveAll<IDbContextOptionsConfiguration<GameShelfDbContext>>();
-            services.AddDbContext<GameShelfDbContext>(options =>
-                options.UseInMemoryDatabase(_databaseName));
-
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton(Clock);
-
-            services.AddAuthentication(options =>
-                {
-                    options.DefaultAuthenticateScheme = LendingTestAuthHandler.SchemeName;
-                    options.DefaultChallengeScheme = LendingTestAuthHandler.SchemeName;
-                })
-                .AddScheme<AuthenticationSchemeOptions, LendingTestAuthHandler>(LendingTestAuthHandler.SchemeName, _ => { });
-        });
-    }
-
-    public async Task SeedAsync(Func<GameShelfDbContext, Task> seed)
-    {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-        await seed(db);
-        await db.SaveChangesAsync();
-    }
-
-    public async Task<T> QueryAsync<T>(Func<GameShelfDbContext, Task<T>> query)
-    {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-        return await query(db);
-    }
-
-    public HttpClient CreateAuthenticatedClient(string userId)
-    {
-        var client = CreateClient();
-        client.DefaultRequestHeaders.Add(LendingTestAuthHandler.UserIdHeader, userId);
-        return client;
-    }
-}
 
 public class LendingTests
 {
@@ -115,7 +23,7 @@ public class LendingTests
     private const string BoxNotListed = "Deze doos staat niet op de uitleenlijst.";
     private const string ApprovedAwaitingLoan = "Er is al een aanvraag goedgekeurd die nog geen lening is.";
 
-    private static readonly DateOnly Today = LendingFakeTimeProvider.Today;
+    private static readonly DateOnly Today = FakeTimeProvider.DefaultToday;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -157,7 +65,7 @@ public class LendingTests
             ReturnedOn = returnedOn,
         };
 
-    private static async Task SeedMembersAsync(LendingApiFactory factory) =>
+    private static async Task SeedMembersAsync(TestApiFactory factory) =>
         await factory.SeedAsync(db =>
         {
             foreach (var id in new[] { Owner, Borrower, Other, Outsider })
@@ -168,7 +76,7 @@ public class LendingTests
     private static StringContent Json(object body) =>
         new(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, "application/json");
 
-    private static async Task<List<LoanRequest>> LoadRequestsAsync(LendingApiFactory factory) =>
+    private static async Task<List<LoanRequest>> LoadRequestsAsync(TestApiFactory factory) =>
         await factory.QueryAsync(db => db.LoanRequests.AsNoTracking().OrderBy(request => request.Id).ToListAsync());
 
     // ----- Authentication -----
@@ -184,7 +92,7 @@ public class LendingTests
     [InlineData("POST", "/api/requests/1/reject")]
     public async Task Every_endpoint_requires_authentication(string method, string url)
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         var client = factory.CreateClient();
 
         var request = new HttpRequestMessage(new HttpMethod(method), url);
@@ -202,7 +110,7 @@ public class LendingTests
     [Fact]
     public async Task Offering_a_box_works_without_the_game_in_the_collection_and_trims_the_condition()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var game = NewGame("Wingspan");
         await factory.SeedAsync(db => { db.Games.Add(game); return Task.CompletedTask; });
@@ -229,7 +137,7 @@ public class LendingTests
     [Fact]
     public async Task Offering_a_box_accepts_exactly_500_characters_after_trimming()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var game = NewGame("Wingspan");
         await factory.SeedAsync(db => { db.Games.Add(game); return Task.CompletedTask; });
@@ -246,7 +154,7 @@ public class LendingTests
     [Fact]
     public async Task Offering_a_box_rejects_a_condition_over_500_characters_after_trimming()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var game = NewGame("Wingspan");
         await factory.SeedAsync(db => { db.Games.Add(game); return Task.CompletedTask; });
@@ -266,7 +174,7 @@ public class LendingTests
     [InlineData("   ")]
     public async Task Offering_a_box_rejects_an_empty_condition(string condition)
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var game = NewGame("Wingspan");
         await factory.SeedAsync(db => { db.Games.Add(game); return Task.CompletedTask; });
@@ -281,7 +189,7 @@ public class LendingTests
     [Fact]
     public async Task Offering_a_box_rejects_a_missing_condition()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var game = NewGame("Wingspan");
         await factory.SeedAsync(db => { db.Games.Add(game); return Task.CompletedTask; });
@@ -299,7 +207,7 @@ public class LendingTests
     [InlineData(-3)]
     public async Task Offering_a_box_rejects_a_missing_or_non_positive_game_id(int? gameId)
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var client = factory.CreateAuthenticatedClient(Owner);
 
@@ -313,7 +221,7 @@ public class LendingTests
     [Fact]
     public async Task Offering_a_box_without_a_game_id_property_is_rejected()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var client = factory.CreateAuthenticatedClient(Owner);
 
@@ -326,7 +234,7 @@ public class LendingTests
     [Fact]
     public async Task Offering_a_box_with_an_unknown_game_returns_404_after_condition_validation()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var client = factory.CreateAuthenticatedClient(Owner);
 
@@ -344,7 +252,7 @@ public class LendingTests
     [Fact]
     public async Task Any_member_sees_the_lending_list_ordered_by_title_then_id()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var wingspan = NewGame("Wingspan");
         var azul = NewGame("Azul");
@@ -369,7 +277,7 @@ public class LendingTests
     [Fact]
     public async Task Is_on_loan_is_true_only_for_active_loans()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var game = NewGame("Wingspan");
         var activeLoanBox = NewBox(Owner, game);
@@ -394,7 +302,7 @@ public class LendingTests
     [Fact]
     public async Task A_box_with_an_active_loan_next_to_a_returned_one_is_on_loan()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db =>
@@ -413,7 +321,7 @@ public class LendingTests
     [Fact]
     public async Task Removed_boxes_are_not_listed()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var game = NewGame("Wingspan");
         var listed = NewBox(Owner, game);
@@ -436,7 +344,7 @@ public class LendingTests
     [Fact]
     public async Task Owner_updates_the_condition_trimmed()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -456,7 +364,7 @@ public class LendingTests
     [Fact]
     public async Task Updating_a_missing_or_removed_box_returns_404()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var removed = NewBox(Owner, NewGame("Wingspan"));
         removed.IsRemoved = true;
@@ -474,7 +382,7 @@ public class LendingTests
     [Fact]
     public async Task Updating_someone_elses_box_returns_403_before_validation()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -489,7 +397,7 @@ public class LendingTests
     [Fact]
     public async Task Updating_a_box_on_loan_returns_409_before_validation()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Loans.Add(NewLoan(box, Borrower)); return Task.CompletedTask; });
@@ -504,7 +412,7 @@ public class LendingTests
     [Fact]
     public async Task Updating_a_box_that_was_returned_is_allowed()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db =>
@@ -525,7 +433,7 @@ public class LendingTests
     [InlineData(null, "Beschrijf de staat van de doos")]
     public async Task Updating_with_an_invalid_condition_returns_400(string? condition, string message)
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"), "Oud");
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -542,7 +450,7 @@ public class LendingTests
     [Fact]
     public async Task Updating_with_a_too_long_condition_returns_400()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -562,7 +470,7 @@ public class LendingTests
     [Fact]
     public async Task Removing_a_box_hides_it_keeps_the_row_and_rejects_pending_requests()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var otherBox = NewBox(Owner, NewGame("Azul"));
@@ -591,16 +499,20 @@ public class LendingTests
         Assert.Equal(LoanRequestStatus.Rejected, requests.Single(r => r.Id == otherPending.Id).Status);
         Assert.Equal(LoanRequestStatus.Pending, requests.Single(r => r.Id == untouched.Id).Status);
 
-        // The requester still sees the rejected request
+        // The requester still sees the rejected request, with the game and owner of the removed box
         var visible = await borrowerClient.GetFromJsonAsync<List<LoanRequestDto>>("/api/requests", JsonOptions);
         var rejected = visible!.Single(r => r.Id == pending.Id);
         Assert.Equal(LoanRequestStatus.Rejected, rejected.Status);
+        Assert.Equal("Wingspan", rejected.Game.Title);
+        Assert.Equal(Owner, rejected.OwnerId);
+        Assert.True(rejected.IsBoxRemoved);
+        Assert.False(visible!.Single(r => r.Id == untouched.Id).IsBoxRemoved);
     }
 
     [Fact]
     public async Task A_removed_box_answers_404_to_delete_update_and_request()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -621,7 +533,7 @@ public class LendingTests
     [Fact]
     public async Task Removing_a_missing_box_returns_404()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var client = factory.CreateAuthenticatedClient(Owner);
 
@@ -634,7 +546,7 @@ public class LendingTests
     [Fact]
     public async Task Removing_someone_elses_box_returns_403()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -650,7 +562,7 @@ public class LendingTests
     [Fact]
     public async Task Removing_a_box_on_loan_returns_409()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Loans.Add(NewLoan(box, Borrower)); return Task.CompletedTask; });
@@ -666,7 +578,7 @@ public class LendingTests
     [Fact]
     public async Task Removing_a_box_with_an_approved_request_awaiting_handover_returns_409()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var approved = NewRequest(box, Borrower, LoanRequestStatus.Approved);
@@ -685,7 +597,7 @@ public class LendingTests
     [Fact]
     public async Task Removing_a_box_with_only_a_returned_loan_succeeds_and_keeps_the_loan()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var approved = NewRequest(box, Borrower, LoanRequestStatus.Approved, Today.AddDays(-15));
@@ -707,7 +619,7 @@ public class LendingTests
     [Fact]
     public async Task Requesting_a_box_creates_a_pending_request_dated_by_the_clock()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -730,7 +642,7 @@ public class LendingTests
     [Fact]
     public async Task Requesting_an_unknown_box_returns_404()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var client = factory.CreateAuthenticatedClient(Borrower);
 
@@ -743,7 +655,7 @@ public class LendingTests
     [Fact]
     public async Task Requesting_your_own_box_returns_403()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -758,7 +670,7 @@ public class LendingTests
     [Fact]
     public async Task Requesting_a_box_on_loan_returns_409()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Loans.Add(NewLoan(box, Other)); return Task.CompletedTask; });
@@ -773,7 +685,7 @@ public class LendingTests
     [Fact]
     public async Task Requesting_a_box_twice_while_pending_returns_409()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -790,7 +702,7 @@ public class LendingTests
     [Fact]
     public async Task A_box_can_be_requested_again_after_the_request_was_rejected()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var rejected = NewRequest(box, Borrower, LoanRequestStatus.Rejected, Today.AddDays(-2));
@@ -806,7 +718,7 @@ public class LendingTests
     [Fact]
     public async Task Requests_list_contains_requests_made_or_received_ordered_by_date_then_id()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var game = NewGame("Wingspan");
         var ownersBox = NewBox(Owner, game);
@@ -836,7 +748,7 @@ public class LendingTests
     [Fact]
     public async Task Approving_a_missing_request_returns_404()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var client = factory.CreateAuthenticatedClient(Owner);
 
@@ -851,7 +763,7 @@ public class LendingTests
     [InlineData("reject")]
     public async Task Only_the_box_owner_can_decide_a_request(string action)
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var request = NewRequest(box, Borrower);
@@ -872,11 +784,10 @@ public class LendingTests
     [Theory]
     [InlineData("approve", LoanRequestStatus.Approved)]
     [InlineData("approve", LoanRequestStatus.Rejected)]
-    [InlineData("reject", LoanRequestStatus.Approved)]
     [InlineData("reject", LoanRequestStatus.Rejected)]
     public async Task Deciding_an_already_decided_request_returns_409(string action, LoanRequestStatus status)
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var request = NewRequest(box, Borrower, status);
@@ -897,7 +808,7 @@ public class LendingTests
     [Fact]
     public async Task Approving_a_request_for_a_box_on_loan_returns_409()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var request = NewRequest(box, Borrower);
@@ -919,7 +830,7 @@ public class LendingTests
     [Fact]
     public async Task Approving_while_another_approved_request_awaits_handover_returns_409()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var awaiting = NewRequest(box, Other, LoanRequestStatus.Approved);
@@ -937,7 +848,7 @@ public class LendingTests
     [Fact]
     public async Task Approving_a_request_for_a_removed_box_returns_404()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         box.IsRemoved = true;
@@ -954,7 +865,7 @@ public class LendingTests
     [Fact]
     public async Task Approving_succeeds_when_an_earlier_approval_became_a_returned_loan_even_on_the_same_day()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var earlier = NewRequest(box, Other, LoanRequestStatus.Approved, Today);
@@ -987,7 +898,7 @@ public class LendingTests
     [Fact]
     public async Task Approving_one_request_rejects_the_other_pending_requests_of_the_same_box_only()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var secondBox = NewBox(Owner, NewGame("Azul"));
@@ -1023,7 +934,7 @@ public class LendingTests
     [Fact]
     public async Task Rejecting_a_missing_request_returns_404()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var client = factory.CreateAuthenticatedClient(Owner);
 
@@ -1036,7 +947,7 @@ public class LendingTests
     [Fact]
     public async Task Rejecting_a_pending_request_leaves_the_other_pending_requests_alone()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         var target = NewRequest(box, Borrower);
@@ -1054,12 +965,99 @@ public class LendingTests
         Assert.Equal(LoanRequestStatus.Pending, requests.Single(r => r.Id == other.Id).Status);
     }
 
+    [Fact]
+    public async Task Rejecting_an_approved_request_without_a_loan_revokes_it_and_frees_the_box()
+    {
+        await using var factory = new TestApiFactory();
+        await SeedMembersAsync(factory);
+        var box = NewBox(Owner, NewGame("Wingspan"));
+        var approved = NewRequest(box, Borrower, LoanRequestStatus.Approved);
+        var later = NewRequest(box, Other);
+        await factory.SeedAsync(db => { db.LoanRequests.AddRange(approved, later); return Task.CompletedTask; });
+        var client = factory.CreateAuthenticatedClient(Owner);
+
+        var response = await client.PostAsync($"/api/requests/{approved.Id}/reject", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var dto = await response.Content.ReadFromJsonAsync<LoanRequestDto>(JsonOptions);
+        Assert.Equal(LoanRequestStatus.Rejected, dto!.Status);
+        Assert.Equal("Wingspan", dto.Game.Title);
+
+        // Nothing awaits handover any more: another request can be approved and the box can leave the list
+        var approveLater = await client.PostAsync($"/api/requests/{later.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approveLater.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/requests/{later.Id}/reject", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/boxes/{box.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Rejecting_an_approved_request_that_became_a_loan_returns_409()
+    {
+        await using var factory = new TestApiFactory();
+        await SeedMembersAsync(factory);
+        var box = NewBox(Owner, NewGame("Wingspan"));
+        var approved = NewRequest(box, Borrower, LoanRequestStatus.Approved);
+        await factory.SeedAsync(db =>
+        {
+            db.Loans.Add(NewLoan(box, Borrower, approved, returnedOn: Today));
+            return Task.CompletedTask;
+        });
+        var client = factory.CreateAuthenticatedClient(Owner);
+
+        var response = await client.PostAsync($"/api/requests/{approved.Id}/reject", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("Deze aanvraag is al een lening en kan niet meer worden ingetrokken.", await ReadErrorMessageAsync(response));
+        Assert.Equal(LoanRequestStatus.Approved, (await LoadRequestsAsync(factory)).Single().Status);
+    }
+
+    [Fact]
+    public async Task Rejecting_a_request_for_a_removed_box_returns_404()
+    {
+        await using var factory = new TestApiFactory();
+        await SeedMembersAsync(factory);
+        var box = NewBox(Owner, NewGame("Wingspan"));
+        box.IsRemoved = true;
+        var request = NewRequest(box, Borrower);
+        await factory.SeedAsync(db => { db.LoanRequests.Add(request); return Task.CompletedTask; });
+        var client = factory.CreateAuthenticatedClient(Owner);
+
+        var response = await client.PostAsync($"/api/requests/{request.Id}/reject", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(BoxNotListed, await ReadErrorMessageAsync(response));
+        Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single().Status);
+    }
+
+    // A loan only hands over the request it points to; there is no guessing on borrower and dates
+    [Fact]
+    public async Task A_loan_without_a_request_link_does_not_hand_over_an_approved_request()
+    {
+        await using var factory = new TestApiFactory();
+        await SeedMembersAsync(factory);
+        var box = NewBox(Owner, NewGame("Wingspan"));
+        var approved = NewRequest(box, Borrower, LoanRequestStatus.Approved, Today.AddDays(-20));
+        var pending = NewRequest(box, Other);
+        await factory.SeedAsync(db =>
+        {
+            db.LoanRequests.AddRange(approved, pending);
+            db.Loans.Add(NewLoan(box, Borrower, returnedOn: Today.AddDays(-1)));
+            return Task.CompletedTask;
+        });
+        var client = factory.CreateAuthenticatedClient(Owner);
+
+        var response = await client.PostAsync($"/api/requests/{pending.Id}/approve", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(ApprovedAwaitingLoan, await ReadErrorMessageAsync(response));
+    }
+
     // ----- JSON contract -----
 
     [Fact]
     public async Task Requests_serialize_dates_as_iso_dates_and_statuses_as_text()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
@@ -1078,6 +1076,9 @@ public class LendingTests
         Assert.Equal("2026-06-15", createdDoc.RootElement.GetProperty("createdOn").GetString());
         Assert.Equal(JsonValueKind.String, createdDoc.RootElement.GetProperty("status").ValueKind);
         Assert.Equal("Pending", createdDoc.RootElement.GetProperty("status").GetString());
+        Assert.Equal(Owner, createdDoc.RootElement.GetProperty("ownerId").GetString());
+        Assert.Equal("Wingspan", createdDoc.RootElement.GetProperty("game").GetProperty("title").GetString());
+        Assert.False(createdDoc.RootElement.GetProperty("isBoxRemoved").GetBoolean());
 
         var approvedJson = await (await ownerClient.PostAsync($"/api/requests/{firstId}/approve", null)).Content.ReadAsStringAsync();
         using var approvedDoc = JsonDocument.Parse(approvedJson);
@@ -1095,7 +1096,7 @@ public class LendingTests
     [Fact]
     public async Task Boxes_serialize_with_a_nested_game_and_is_on_loan_flag()
     {
-        await using var factory = new LendingApiFactory();
+        await using var factory = new TestApiFactory();
         await SeedMembersAsync(factory);
         var box = NewBox(Owner, NewGame("Wingspan"));
         await factory.SeedAsync(db => { db.Boxes.Add(box); return Task.CompletedTask; });
