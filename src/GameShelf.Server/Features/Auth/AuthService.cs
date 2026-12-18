@@ -1,3 +1,4 @@
+using System.Text;
 using GameShelf.Server.Models;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Identity;
@@ -21,11 +22,18 @@ public sealed class AuthService(
     private const string DuplicateUserNameMessage = "Deze gebruikersnaam is al in gebruik.";
     private const string DuplicateEmailMessage = "Dit e-mailadres is al in gebruik.";
 
+    // bcrypt ignores everything after 72 bytes; an accented letter or emoji takes more than one byte
+    private const int MaxPasswordBytes = 72;
+
     public async Task<ServiceResult<AuthResponseDto>> RegisterAsync(RegisterRequest request)
     {
         var userName = request.UserName!.Trim();
         var email = request.Email!.Trim();
         var password = request.Password!;
+
+        if (Encoding.UTF8.GetByteCount(password) > MaxPasswordBytes)
+            return ServiceResult<AuthResponseDto>.BadRequest(
+                "Wachtwoord is te lang: gebruik maximaal 72 tekens. Letters met accenten en emoji tellen voor meer dan één teken.");
 
         if (await userManager.FindByNameAsync(userName) is not null)
             return ServiceResult<AuthResponseDto>.Conflict(DuplicateUserNameMessage);

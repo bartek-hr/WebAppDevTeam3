@@ -138,8 +138,19 @@ public class AuthTests
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
         var stored = await db.Users.SingleAsync(u => u.Id == auth.Member.Id);
-        Assert.False(string.IsNullOrWhiteSpace(stored.PasswordHash));
-        Assert.NotEqual(password, stored.PasswordHash);
+        Assert.StartsWith("$2a$", stored.PasswordHash);
+        Assert.True(BCrypt.Net.BCrypt.Verify(password, stored.PasswordHash));
+    }
+
+    [Fact]
+    public void Hash_from_before_bcrypt_is_rejected_without_an_error()
+    {
+        var member = new Member();
+        var oldHash = new PasswordHasher<Member>().HashPassword(member, "wachtwoord123");
+
+        var result = new BcryptPasswordHasher().VerifyHashedPassword(member, oldHash, "wachtwoord123");
+
+        Assert.Equal(PasswordVerificationResult.Failed, result);
     }
 
     [Fact]
@@ -206,6 +217,28 @@ public class AuthTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ApiError>();
         Assert.False(string.IsNullOrWhiteSpace(error?.Message));
+    }
+
+    [Theory]
+    [InlineData("a", 72, HttpStatusCode.Created)]
+    [InlineData("a", 73, HttpStatusCode.BadRequest)]
+    [InlineData("é", 36, HttpStatusCode.Created)]
+    [InlineData("é", 37, HttpStatusCode.BadRequest)]
+    public async Task Register_accepts_passwords_up_to_72_bytes(string letter, int count, HttpStatusCode expected)
+    {
+        using var factory = new AuthTestFactory();
+        using var client = CreateClient(factory);
+
+        var response = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            userName = "alice_01",
+            email = "alice@example.com",
+            password = string.Concat(Enumerable.Repeat(letter, count)),
+        });
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.BadRequest)
+            Assert.StartsWith("Wachtwoord is te lang", (await response.Content.ReadFromJsonAsync<ApiError>())?.Message);
     }
 
     [Fact]
