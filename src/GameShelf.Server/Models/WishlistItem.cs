@@ -13,7 +13,6 @@ public class WishlistItem
     public string? Note { get; set; }
     public bool IsFulfilled { get; set; }
     public ICollection<Offer> Offers { get; set; } = [];
-    // Concurrency token: of two simultaneous changes to this row only the first is saved, the second gets a 409
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

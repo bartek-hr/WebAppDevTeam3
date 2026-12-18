@@ -17,7 +17,6 @@ public class Offer
     public Game AskedGame { get; set; } = null!;
     public DateOnly CreatedOn { get; set; }
     public OfferStatus Status { get; set; }
-    // Concurrency token: of two simultaneous changes to this row only the first is saved, the second gets a 409
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

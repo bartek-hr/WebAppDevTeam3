@@ -62,7 +62,7 @@ public class ErrorHandlingTests(AuthTestFactory factory) : IClassFixture<AuthTes
         var response = await _client.GetAsync("/api/test-errors/concurrent-change");
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(UnhandledErrors.ConcurrentChangeMessage, await MessageOf(response));
+        Assert.Equal("Er is tegelijk iets anders gewijzigd. Vernieuw de pagina en probeer het opnieuw.", await MessageOf(response));
     }
 
     [Fact]

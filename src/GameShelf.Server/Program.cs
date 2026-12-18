@@ -67,12 +67,17 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 
 // Onverwachte fout: 500 zonder details naar buiten; de exception staat in de log.
-// Een gelijktijdige wijziging (RowVersion of unieke index) wordt een 409.
+// Twee gelijktijdige wijzigingen van dezelfde rij (RowVersion): de tweede krijgt een 409.
 app.UseExceptionHandler(errorApp => errorApp.Run(context =>
 {
-    var (statusCode, error) = UnhandledErrors.ToResponse(context.Features.Get<IExceptionHandlerFeature>()?.Error);
-    context.Response.StatusCode = statusCode;
-    return context.Response.WriteAsJsonAsync(error);
+    if (context.Features.Get<IExceptionHandlerFeature>()?.Error is DbUpdateConcurrencyException)
+    {
+        context.Response.StatusCode = StatusCodes.Status409Conflict;
+        return context.Response.WriteAsJsonAsync(
+            new ApiError("Er is tegelijk iets anders gewijzigd. Vernieuw de pagina en probeer het opnieuw."));
+    }
+
+    return context.Response.WriteAsJsonAsync(ApiError.ForStatus(500));
 }));
 // Foutstatus zonder inhoud (bijv. 401, 403 of 404 van het framework) krijgt ook een melding
 app.UseStatusCodePages(context =>

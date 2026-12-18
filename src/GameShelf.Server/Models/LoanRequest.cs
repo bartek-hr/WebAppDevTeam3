@@ -14,7 +14,6 @@ public class LoanRequest
     public Member Requester { get; set; } = null!;
     public LoanRequestStatus Status { get; set; }
     public DateOnly CreatedOn { get; set; }
-    // Concurrency token: of two simultaneous changes to this row only the first is saved, the second gets a 409
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

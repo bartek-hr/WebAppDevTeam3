@@ -372,10 +372,6 @@ namespace GameShelf.Server.Data.Migrations
 
                     b.HasIndex("WishlistItemId");
 
-                    b.HasIndex(new[] { "WishlistItemId" }, "IX_Offers_WishlistItemId_Accepted")
-                        .IsUnique()
-                        .HasFilter("[Status] = 'Accepted'");
-
                     b.ToTable("Offers");
                 });
 

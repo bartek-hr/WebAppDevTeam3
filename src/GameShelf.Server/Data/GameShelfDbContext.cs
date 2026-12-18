@@ -43,18 +43,10 @@ public class GameShelfDbContext(DbContextOptions<GameShelfDbContext> options)
         foreach (var foreignKey in ownForeignKeys)
             foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
 
-        // One loan per request; loans without a request (LoanRequestId is null) are not limited
+        // Eén lening per aanvraag
         builder.Entity<Loan>()
             .HasIndex(loan => loan.LoanRequestId)
             .IsUnique()
             .HasFilter("[LoanRequestId] IS NOT NULL");
-
-        // At most one accepted offer per wishlist item, also when two accepts race. The plain foreign key
-        // index is declared too, otherwise EF replaces it with this filtered one.
-        builder.Entity<Offer>().HasIndex(offer => offer.WishlistItemId);
-        builder.Entity<Offer>()
-            .HasIndex(offer => offer.WishlistItemId, "IX_Offers_WishlistItemId_Accepted")
-            .IsUnique()
-            .HasFilter("[Status] = 'Accepted'");
     }
 }
