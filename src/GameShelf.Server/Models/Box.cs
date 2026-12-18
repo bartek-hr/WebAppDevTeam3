@@ -9,4 +9,6 @@ public class Box
     public int GameId { get; set; }
     public Game Game { get; set; } = null!;
     public string Condition { get; set; } = "";
+    // Van de uitleenlijst gehaald; de rij blijft voor de aanvragen en leningen
+    public bool IsRemoved { get; set; }
 }

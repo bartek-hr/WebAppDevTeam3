@@ -1,6 +1,7 @@
 using GameShelf.Server.Features.Auth;
 using GameShelf.Server.Models;
 using GameShelf.Server.Repositories;
+using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Identity;
 
 namespace GameShelf.Server.Data;
@@ -200,7 +201,7 @@ public static class DevSeeder
         Dictionary<string, string> memberIds,
         Dictionary<(string Title, string Publisher), int> gameIds)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = TimeProvider.System.ClubToday();
         var cousinBox = new Box
         {
             OwnerId = memberIds["thijs"],
@@ -214,20 +215,23 @@ public static class DevSeeder
             Condition = "Compleet, doos iets ingedeukt",
         };
 
+        var cousinRequest = new LoanRequest
+        {
+            Box = cousinBox,
+            RequesterId = memberIds["milan"],
+            Status = LoanRequestStatus.Approved,
+            CreatedOn = new DateOnly(2019, 3, 1),
+        };
+
         return
         [
             cousinBox,
-            new LoanRequest
-            {
-                Box = cousinBox,
-                RequesterId = memberIds["milan"],
-                Status = LoanRequestStatus.Approved,
-                CreatedOn = new DateOnly(2019, 3, 1),
-            },
+            cousinRequest,
             // Vaste datums: deze lening blijft altijd te laat
             new Loan
             {
                 Box = cousinBox,
+                LoanRequest = cousinRequest,
                 BorrowerId = memberIds["milan"],
                 StartDate = new DateOnly(2019, 3, 7),
                 ReturnDate = new DateOnly(2019, 4, 4),
@@ -284,7 +288,7 @@ public static class DevSeeder
         Dictionary<string, string> memberIds,
         Dictionary<(string Title, string Publisher), int> gameIds)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = TimeProvider.System.ClubToday();
         var wish = new WishlistItem
         {
             OwnerId = memberIds["sanne"],

@@ -42,5 +42,11 @@ public class GameShelfDbContext(DbContextOptions<GameShelfDbContext> options)
             .SelectMany(type => type.GetForeignKeys());
         foreach (var foreignKey in ownForeignKeys)
             foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
+
+        // Eén lening per aanvraag
+        builder.Entity<Loan>()
+            .HasIndex(loan => loan.LoanRequestId)
+            .IsUnique()
+            .HasFilter("[LoanRequestId] IS NOT NULL");
     }
 }

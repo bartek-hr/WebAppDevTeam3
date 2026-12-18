@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace GameShelf.Server.Models;
 
 public class WishlistItem
@@ -11,4 +13,6 @@ public class WishlistItem
     public string? Note { get; set; }
     public bool IsFulfilled { get; set; }
     public ICollection<Offer> Offers { get; set; } = [];
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

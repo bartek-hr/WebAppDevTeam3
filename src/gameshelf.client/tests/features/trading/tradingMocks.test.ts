@@ -39,6 +39,17 @@ describe('GET /api/wishlist', () => {
 })
 
 describe('POST /api/offers/:id/accept', () => {
+  test('wijst open biedingen van andere leden op hetzelfde item af', async () => {
+    // Offer 1 (m2) en 2 (m3) staan allebei open op item 1 van m1
+    loginAs('m1')
+
+    await api.post('/offers/1/accept')
+
+    expect(offers.find((offer) => offer.id === 2)?.status).toBe('Rejected')
+    const overview = (await api.get<Offer[]>('/offers')).data
+    expect(overview.find((offer) => offer.id === 2)?.isValid).toBe(false)
+  })
+
   test('weigert zonder login of door iemand anders dan de eigenaar van het verlanglijstitem', async () => {
     await expectHttpError(api.post('/offers/1/accept'), 401)
 
@@ -51,15 +62,15 @@ describe('POST /api/offers/:id/accept', () => {
     await expectHttpError(api.post('/offers/1/accept'), 403)
   })
 
-  test('weigert een verlopen bod met 400', async () => {
+  test('weigert een verlopen bod met 409', async () => {
     loginAs('m1')
     // Bod 2 is 15 dagen oud (verlopen) op item 1 van m1
-    const message = await expectHttpError(api.post('/offers/2/accept'), 400)
+    const message = await expectHttpError(api.post('/offers/2/accept'), 409)
     expect(message).toMatch(/verlopen/i)
     expect(offers.find((o) => o.id === 2)?.status).toBe('Open')
   })
 
-  test('weigert een bod als het verlanglijstitem al vervuld is met 400', async () => {
+  test('weigert een bod als het verlanglijstitem al vervuld is met 409', async () => {
     loginAs('m1')
     const today = format(new Date(), 'yyyy-MM-dd')
     offers.push({
@@ -71,14 +82,14 @@ describe('POST /api/offers/:id/accept', () => {
       status: 'Open',
     })
 
-    const message = await expectHttpError(api.post('/offers/99/accept'), 400)
+    const message = await expectHttpError(api.post('/offers/99/accept'), 409)
     expect(message).toMatch(/vervuld/i)
     expect(offers.find((o) => o.id === 99)?.status).toBe('Open')
   })
 
-  test('weigert een niet-open bod met 400 en een onbekend bod met 404', async () => {
+  test('weigert een niet-open bod met 409 en een onbekend bod met 404', async () => {
     loginAs('m1')
-    await expectHttpError(api.post('/offers/3/accept'), 400)
+    await expectHttpError(api.post('/offers/3/accept'), 409)
     await expectHttpError(api.post('/offers/9999/accept'), 404)
   })
 
@@ -110,7 +121,7 @@ describe('POST /api/offers/:id/reject', () => {
     await expectHttpError(api.post('/offers/1/reject'), 403)
 
     loginAs('m1')
-    await expectHttpError(api.post('/offers/3/reject'), 400)
+    await expectHttpError(api.post('/offers/3/reject'), 409)
 
     const rejected = (await api.post<Offer>('/offers/1/reject')).data
     expect(rejected.status).toBe('Rejected')
@@ -127,7 +138,7 @@ describe('POST /api/offers/:id/cancel', () => {
     await expectHttpError(api.post('/offers/1/cancel'), 403)
 
     // m1 is wel bieder op bod 5, maar dat is al afgewezen
-    await expectHttpError(api.post('/offers/5/cancel'), 400)
+    await expectHttpError(api.post('/offers/5/cancel'), 409)
 
     const cancelled = (await api.post<Offer>('/offers/4/cancel')).data
     expect(cancelled.status).toBe('Cancelled')
@@ -138,10 +149,39 @@ describe('POST /api/wishlist-items/:id/offers', () => {
   test('weigert een bod op een vervuld of eigen verlanglijstitem', async () => {
     loginAs('m2')
     // Item 2 (van m1) is al vervuld
-    await expectHttpError(api.post('/wishlist-items/2/offers', { askedGameId: 11 }), 400)
+    await expectHttpError(api.post('/wishlist-items/2/offers', { askedGameId: 11 }), 409)
     // Item 3 is van m2 zelf
     await expectHttpError(api.post('/wishlist-items/3/offers', { askedGameId: 11 }), 403)
     // Onbekend item
     await expectHttpError(api.post('/wishlist-items/9999/offers', { askedGameId: 11 }), 404)
+  })
+})
+
+describe('wishlist-items met biedingen', () => {
+  test('een item met open biedingen kan niet weg en houdt zijn game', async () => {
+    // Item 1 van m1 heeft open biedingen
+    loginAs('m1')
+
+    await expectHttpError(api.delete('/wishlist/1'), 409)
+    await expectHttpError(api.put('/wishlist/1', { gameId: games[3].id, priority: 1 }), 409)
+  })
+
+  test('een vervuld item kan weg, met zijn geaccepteerde bod', async () => {
+    // Item 2 van m1 is vervuld door het geaccepteerde bod 3
+    loginAs('m1')
+
+    await api.delete('/wishlist/2')
+
+    expect(offers.some((offer) => offer.wishlistItemId === 2)).toBe(false)
+  })
+
+  test('verwijderen haalt de afgesloten biedingen op het item mee weg', async () => {
+    // Item 5 van m3: alleen afgesloten biedingen
+    for (const offer of offers.filter((o) => o.wishlistItemId === 5)) offer.status = 'Cancelled'
+    loginAs('m3')
+
+    await api.delete('/wishlist/5')
+
+    expect(offers.some((offer) => offer.wishlistItemId === 5)).toBe(false)
   })
 })

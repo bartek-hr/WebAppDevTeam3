@@ -17,7 +17,7 @@ namespace GameShelf.Server.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -51,6 +51,9 @@ namespace GameShelf.Server.Data.Migrations
 
                     b.Property<int>("GameId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsRemoved")
+                        .HasColumnType("bit");
 
                     b.Property<string>("OwnerId")
                         .IsRequired()
@@ -198,6 +201,9 @@ namespace GameShelf.Server.Data.Migrations
                     b.Property<bool>("IsExtended")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("LoanRequestId")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly>("ReturnDate")
                         .HasColumnType("date");
 
@@ -212,6 +218,10 @@ namespace GameShelf.Server.Data.Migrations
                     b.HasIndex("BorrowerId");
 
                     b.HasIndex("BoxId");
+
+                    b.HasIndex("LoanRequestId")
+                        .IsUnique()
+                        .HasFilter("[LoanRequestId] IS NOT NULL");
 
                     b.ToTable("Loans");
                 });
@@ -233,6 +243,12 @@ namespace GameShelf.Server.Data.Migrations
                     b.Property<string>("RequesterId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -333,6 +349,12 @@ namespace GameShelf.Server.Data.Migrations
                     b.Property<string>("OfferedById")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -442,6 +464,12 @@ namespace GameShelf.Server.Data.Migrations
 
                     b.Property<int>("Priority")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.HasKey("Id");
 
@@ -663,9 +691,16 @@ namespace GameShelf.Server.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GameShelf.Server.Models.LoanRequest", "LoanRequest")
+                        .WithMany()
+                        .HasForeignKey("LoanRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Borrower");
 
                     b.Navigation("Box");
+
+                    b.Navigation("LoanRequest");
                 });
 
             modelBuilder.Entity("GameShelf.Server.Models.LoanRequest", b =>

@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw'
 import type { WishlistItem } from '../../types'
 import { getCurrentMember, members } from '../auth/mocks'
 import { games } from '../catalogue/mocks'
+import { offers } from '../trading/mocks'
 import type { WishlistItemDto } from './api'
 
 interface WishlistRequestDto {
@@ -64,6 +65,10 @@ export const wishlistItems: WishlistItem[] = seedWishlistItems()
 export function resetWishlistMocks() {
   wishlistItems.splice(0, wishlistItems.length, ...seedWishlistItems())
 }
+
+// Open biedingen houden het item vast, net als in de backend
+const hasOpenOffers = (itemId: number) =>
+  offers.some((offer) => offer.wishlistItemId === itemId && offer.status === 'Open')
 
 const toDto = (item: WishlistItem): WishlistItemDto => ({
   id: item.id,
@@ -239,7 +244,7 @@ export const wishlistHandlers: HttpHandler[] = [
     if (item.isFulfilled) {
       return HttpResponse.json(
         { message: 'Dit wishlistitem is al vervuld.' },
-        { status: 400 },
+        { status: 409 },
       )
     }
 
@@ -260,6 +265,13 @@ export const wishlistHandlers: HttpHandler[] = [
       return HttpResponse.json(
         { message: validationError },
         { status: 400 },
+      )
+    }
+
+    if (dto.gameId !== item.game.id && hasOpenOffers(item.id)) {
+      return HttpResponse.json(
+        { message: 'Er staan open biedingen op dit item, dus de game kan niet meer veranderen.' },
+        { status: 409 },
       )
     }
 
@@ -295,7 +307,18 @@ export const wishlistHandlers: HttpHandler[] = [
       )
     }
 
+    const itemId = wishlistItems[index].id
+
+    if (hasOpenOffers(itemId)) {
+      return HttpResponse.json(
+        { message: 'Er staan open biedingen op dit item.' },
+        { status: 409 },
+      )
+    }
+
     wishlistItems.splice(index, 1)
+    // De biedingen op het item verdwijnen mee
+    offers.splice(0, offers.length, ...offers.filter((offer) => offer.wishlistItemId !== itemId))
 
     return new HttpResponse(null, { status: 204 })
   }),
@@ -311,10 +334,17 @@ export const wishlistHandlers: HttpHandler[] = [
         (item) => item.id === Number(params.id),
       )
 
-      if (!item || item.isFulfilled) {
+      if (!item) {
+        return HttpResponse.json(
+          { message: 'Wishlist item niet gevonden.' },
+          { status: 404 },
+        )
+      }
+
+      if (item.isFulfilled) {
         return HttpResponse.json(
           { message: 'Dit wishlistitem accepteert geen biedingen.' },
-          { status: 400 },
+          { status: 409 },
         )
       }
 
