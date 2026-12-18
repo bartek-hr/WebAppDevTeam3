@@ -2,6 +2,7 @@ using GameShelf.Server.Data;
 using GameShelf.Server.Features.Auth;
 using GameShelf.Server.Models;
 using GameShelf.Server.Repositories;
+using GameShelf.Server.Shared;
 using GameShelf.Server.Tests.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -78,7 +79,7 @@ public class DevSeederTests
         using var factory = new AuthTestFactory();
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = TimeProvider.System.ClubToday();
 
         await SeedAsync(scope.ServiceProvider);
 

@@ -68,6 +68,9 @@ public class WishlistService(IWishlistItemRepository itemRepository, IGameReposi
         if (item.IsFulfilled)
             throw new InvalidOperationException("This wishlist item is already fulfilled.");
 
+        if (dto.GameId != item.GameId && await itemRepository.HasOpenOffersAsync(item.Id))
+            throw new InvalidOperationException("This wishlist item has open offers and its game cannot be changed.");
+
         if (!await gameRepository.ExistsAsync(dto.GameId))
             throw new ArgumentException("Game does not exist.");
 
@@ -85,6 +88,9 @@ public class WishlistService(IWishlistItemRepository itemRepository, IGameReposi
         var item = await itemRepository.FindOwnedAsync(id, ownerId);
         if (item is null)
             return false;
+
+        if (await itemRepository.HasOpenOffersAsync(item.Id))
+            throw new InvalidOperationException("This wishlist item has open offers and cannot be deleted.");
 
         await itemRepository.DeleteAsync(item);
 

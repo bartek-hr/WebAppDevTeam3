@@ -59,6 +59,10 @@ export interface LoanRequest {
   requesterId: string
   status: LoanRequestStatus
   createdOn: string // volgorde van binnenkomst en "aangevraagd op"
+  // Van de doos, zodat de aanvraag leesbaar blijft als de doos van de uitleenlijst is gehaald
+  ownerId: string
+  game: Game
+  isBoxRemoved: boolean
 }
 
 export interface Loan {

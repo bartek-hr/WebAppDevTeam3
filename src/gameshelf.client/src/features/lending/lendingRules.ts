@@ -40,7 +40,10 @@ export function lateSince(returnDate: string) {
 }
 
 // De DTO kent geen requestId: gestart = de aanvrager leende de doos op of na de aanvraagdatum
-export function isLoanStarted(request: LoanRequest, loans: Loan[]) {
+export function isLoanStarted(
+  request: Pick<LoanRequest, 'boxId' | 'requesterId' | 'createdOn'>,
+  loans: Loan[],
+) {
   return loans.some(
     (loan) =>
       loan.boxId === request.boxId &&

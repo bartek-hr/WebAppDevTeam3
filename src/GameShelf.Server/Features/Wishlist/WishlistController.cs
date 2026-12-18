@@ -71,7 +71,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new ApiError(ex.Message));
+            return Conflict(new ApiError(ex.Message));
         }
     }
 
@@ -83,17 +83,26 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
         if (userId is null)
             return Unauthorized();
 
-        var deleted = await wishlistService.DeleteAsync(id, userId);
-        return deleted ? NoContent() : NotFound();
+        try
+        {
+            var deleted = await wishlistService.DeleteAsync(id, userId);
+            return deleted ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new ApiError(ex.Message));
+        }
     }
 
     // GET: api/wishlist/1/can-receive-offers
     [HttpGet("{id:int}/can-receive-offers")]
     public async Task<IActionResult> CanReceiveOffers(int id)
     {
-        var result = await wishlistService.CanReceiveOffersAsync(id);
-        if (!result)
-            return BadRequest(new ApiError("This wishlist item cannot receive offers."));
+        if (await wishlistService.GetByIdAsync(id) is null)
+            return NotFound();
+
+        if (!await wishlistService.CanReceiveOffersAsync(id))
+            return Conflict(new ApiError("This wishlist item cannot receive offers."));
 
         return Ok(new { canReceiveOffers = true });
     }

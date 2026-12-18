@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace GameShelf.Server.Models;
 
 // De namen zijn gelijk aan de waarden in src/types/index.ts en worden als tekst opgeslagen
@@ -12,4 +14,6 @@ public class LoanRequest
     public Member Requester { get; set; } = null!;
     public LoanRequestStatus Status { get; set; }
     public DateOnly CreatedOn { get; set; }
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
 }

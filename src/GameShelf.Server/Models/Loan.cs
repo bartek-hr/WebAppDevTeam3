@@ -12,4 +12,7 @@ public class Loan
     public DateOnly ReturnDate { get; set; }
     public bool IsExtended { get; set; }
     public DateOnly? ReturnedOn { get; set; }
+    // De goedgekeurde aanvraag waaruit de lening is gestart
+    public int? LoanRequestId { get; set; }
+    public LoanRequest? LoanRequest { get; set; }
 }

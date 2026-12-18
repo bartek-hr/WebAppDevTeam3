@@ -107,12 +107,14 @@ test('accepteren vervult het verlanglijstitem en ververst offers- en wishlist-qu
     expect(screen.getByTestId('wishlist-item-1-status')).toHaveTextContent('vervuld')
   })
 
-  // Het andere open bod op hetzelfde item laat zien dat het item al vervuld is
+  // Het open bod van een ander lid op hetzelfde item is afgewezen, zonder knoppen
   const otherOfferOnSameItem = await findOfferArticle('Ontvangen biedingen (3)', 'Bod van noor')
-  expect(within(otherOfferOnSameItem).getByRole('button', { name: 'Accepteren' })).toBeDisabled()
+  await waitFor(() => {
+    expect(within(otherOfferOnSameItem).getByText('Afgewezen')).toBeInTheDocument()
+  })
   expect(
-    within(otherOfferOnSameItem).getByText('Dit verlanglijstitem is al vervuld.'),
-  ).toBeInTheDocument()
+    within(otherOfferOnSameItem).queryByRole('button', { name: /Accepteren|Afwijzen/ }),
+  ).not.toBeInTheDocument()
 })
 
 test('accepteren annuleert andere open biedingen van dezelfde bieder voor dezelfde gewenste game', async () => {
