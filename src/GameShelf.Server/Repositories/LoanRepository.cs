@@ -8,7 +8,6 @@ public interface ILoanRepository
 {
     Task<HashSet<int>> GetActiveLoanBoxIdsAsync(CancellationToken cancellationToken = default);
     Task<bool> HasActiveLoanAsync(int boxId, CancellationToken cancellationToken = default);
-    // True when a loan was started from this request
     Task<bool> HasLoanForRequestAsync(int requestId, CancellationToken cancellationToken = default);
 }
 

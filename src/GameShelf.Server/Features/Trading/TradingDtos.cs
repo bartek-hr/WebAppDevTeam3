@@ -5,7 +5,6 @@ using GameShelf.Server.Models;
 
 namespace GameShelf.Server.Features.Trading;
 
-// No validation attributes: TradingService validates the body after the 404/403/fulfilled checks
 public sealed record CreateOfferRequest(int? AskedGameId);
 
 public sealed record OfferDto(
@@ -17,7 +16,6 @@ public sealed record OfferDto(
     OfferStatus Status,
     bool IsValid);
 
-// Nested game, like WishlistItem in the frontend types
 public sealed record OfferWishlistItemDto(
     int Id,
     string OwnerId,

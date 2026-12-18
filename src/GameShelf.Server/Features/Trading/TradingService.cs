@@ -13,7 +13,6 @@ public interface ITradingService
     Task<ServiceResult<OfferDto>> CancelAsync(string callerId, int offerId, CancellationToken cancellationToken = default);
 }
 
-// Status codes follow Features/README.md: a state conflict is 409 Conflict
 public sealed class TradingService(
     IOfferRepository offerRepository,
     IWishlistItemRepository wishlistItemRepository,
@@ -21,7 +20,7 @@ public sealed class TradingService(
     IMemberRepository memberRepository,
     TimeProvider timeProvider) : ITradingService
 {
-    // An open offer is valid on its creation day and the 14 days after it, so it expires from day 15
+    // Een open bod is geldig op de dag zelf en de 14 dagen erna
     public const int OfferValidityDays = 14;
 
     public async Task<IReadOnlyList<OfferOverviewDto>> GetMyOffersAsync(
@@ -60,7 +59,7 @@ public sealed class TradingService(
         if (askedGame is null)
             return ServiceResult<OfferDto>.NotFound("Deze game staat niet in de catalogus.");
 
-        // The bidder does not have to own the offered game (trust-based) and may ask for the same game
+        // Geen bezitscheck: ruilen gaat op vertrouwen (casus)
         var offer = new Offer
         {
             WishlistItemId = item.Id,
@@ -71,8 +70,6 @@ public sealed class TradingService(
         };
 
         await offerRepository.AddAsync(offer, cancellationToken);
-
-        // No Location: there is no GET /api/offers/{id} route
         return ServiceResult<OfferDto>.Created(offer.ToDto(true, askedGame));
     }
 
@@ -100,19 +97,18 @@ public sealed class TradingService(
         offer.Status = OfferStatus.Accepted;
         offer.WishlistItem.IsFulfilled = true;
 
-        // The bidder's other open offers on the same wanted game are no longer needed
+        // De andere open biedingen van de bieder voor dezelfde game vervallen (casus)
         var others = await offerRepository.FindOtherOpenByBidderForGameAsync(
             offer.Id, offer.OfferedById, offer.WishlistItem.GameId, cancellationToken);
-        foreach (var other in others.Where(other => other.Id != offer.Id))
+        foreach (var other in others)
             other.Status = OfferStatus.Cancelled;
 
-        // The item is fulfilled, so the other bidders' open offers on it are rejected
+        // Het item is vervuld, dus de open biedingen van anderen erop worden afgewezen
         var competing = await offerRepository.FindOpenByOtherBiddersForItemAsync(
             offer.WishlistItemId, offer.OfferedById, cancellationToken);
         foreach (var other in competing)
             other.Status = OfferStatus.Rejected;
 
-        // One save so accepting, fulfilling, cancelling and rejecting happen together
         await offerRepository.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<OfferDto>.Ok(offer.ToDto(false));
@@ -160,7 +156,6 @@ public sealed class TradingService(
         return ServiceResult<OfferDto>.Ok(offer.ToDto(false));
     }
 
-    // Validity is computed here and never stored or filtered in a query; needs the WishlistItem loaded
     private static bool IsValid(Offer offer, DateOnly today) =>
         offer.Status == OfferStatus.Open
         && !offer.WishlistItem.IsFulfilled

@@ -39,15 +39,15 @@ Controller -> Service -> Repository -> GameShelfDbContext
 
 ## Statuscodes
 
-Elke feature gebruikt dezelfde codes, altijd met een `ApiError` als body:
+Gebruik deze codes, altijd met een `ApiError` als body:
 
-| Code  | Wanneer                                                                                                                                                                                                    |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `400` | De invoer is ongeldig (validatie), los van wat er in de database staat                                                                                                                                     |
-| `401` | Niet ingelogd                                                                                                                                                                                              |
-| `403` | Ingelogd, maar dit is niet jouw doos, bod, item enz.                                                                                                                                                       |
-| `404` | Bestaat niet (of staat niet meer op de lijst)                                                                                                                                                              |
-| `409` | De invoer klopt, maar de huidige toestand staat het niet toe: al beslist, al vervuld, verlopen, uitgeleend of al bestaand. Ook een gelijktijdige wijziging (`RowVersion` of unieke index) wordt een `409`. |
+| Code  | Wanneer                                                                                                                                                                                    |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `400` | De invoer is ongeldig (validatie), los van wat er in de database staat                                                                                                                     |
+| `401` | Niet ingelogd                                                                                                                                                                              |
+| `403` | Ingelogd, maar dit is niet jouw doos, bod, item enz.                                                                                                                                       |
+| `404` | Bestaat niet (of staat niet meer op de lijst)                                                                                                                                              |
+| `409` | De invoer klopt, maar de huidige toestand staat het niet toe: al beslist, al vervuld, verlopen, uitgeleend of al bestaand. Ook een gelijktijdige wijziging (`RowVersion`) wordt een `409`. |
 
 ## Naamgeving en recept voor een nieuwe feature
 

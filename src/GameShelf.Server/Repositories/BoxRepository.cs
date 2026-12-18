@@ -4,12 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Repositories;
 
-// Boxes are never deleted: removing one from the lending list sets IsRemoved and saves, so request and loan history stays intact
+// Get... returns read-only boxes, Find... returns a tracked box that can be changed and saved.
+// "Listed" means not removed from the lending list; every box includes its game.
 public interface IBoxRepository
 {
-    // Read-only boxes that are still on the lending list, with their game
     Task<List<Box>> GetListedAsync(CancellationToken cancellationToken = default);
-    // Tracked box that is still on the lending list, null when it does not exist or was removed
     Task<Box?> FindListedByIdAsync(int id, CancellationToken cancellationToken = default);
     Task AddAsync(Box box, CancellationToken cancellationToken = default);
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
