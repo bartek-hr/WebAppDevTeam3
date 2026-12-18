@@ -16,7 +16,6 @@ public interface ILendingService
     Task<ServiceResult<LoanRequestDto>> RejectRequestAsync(string callerId, int requestId, CancellationToken cancellationToken = default);
 }
 
-// Status codes follow Features/README.md: a state conflict is 409 Conflict
 public sealed class LendingService(
     IBoxRepository boxRepository,
     ILoanRequestRepository loanRequestRepository,
@@ -55,7 +54,7 @@ public sealed class LendingService(
         if (game is null)
             return ServiceResult<BoxDto>.NotFound("Deze game staat niet in de catalogus.");
 
-        // The game does not have to be in the owner's collection
+        // De game hoeft niet in de collectie van de eigenaar te staan (casus)
         var box = new Box { OwnerId = callerId, GameId = game.Id, Condition = condition };
         await boxRepository.AddAsync(box, cancellationToken);
         return ServiceResult<BoxDto>.Created(box.ToDto(false, game));
@@ -100,7 +99,6 @@ public sealed class LendingService(
         if (await loanRequestRepository.HasApprovedAwaitingLoanAsync(box.Id, cancellationToken))
             return ServiceResult.Conflict(ApprovedAwaitingLoan);
 
-        // Soft delete: history stays, and the removal and the rejections are saved together
         box.IsRemoved = true;
         var pending = await loanRequestRepository.FindPendingForBoxAsync(box.Id, cancellationToken: cancellationToken);
         foreach (var request in pending)
@@ -131,7 +129,7 @@ public sealed class LendingService(
         if (await loanRepository.HasActiveLoanAsync(box.Id, cancellationToken))
             return ServiceResult<LoanRequestDto>.Conflict("Deze doos is uitgeleend en kan pas worden aangevraagd als hij terug is.");
 
-        if (await loanRequestRepository.HasPendingRequestAsync(box.Id, callerId, cancellationToken))
+        if (await loanRequestRepository.HasOpenRequestAsync(box.Id, callerId, cancellationToken))
             return ServiceResult<LoanRequestDto>.Conflict("Je hebt deze doos al aangevraagd.");
 
         var loanRequest = new LoanRequest
@@ -169,13 +167,13 @@ public sealed class LendingService(
         if (await loanRequestRepository.HasApprovedAwaitingLoanAsync(loanRequest.BoxId, cancellationToken))
             return ServiceResult<LoanRequestDto>.Conflict(ApprovedAwaitingLoan);
 
-        // Approving one request rejects the other pending requests for the box, saved in one go
+        // Goedkeuren wijst de andere openstaande aanvragen op de doos af (casus)
         loanRequest.Status = LoanRequestStatus.Approved;
         var otherPending = await loanRequestRepository.FindPendingForBoxAsync(
             loanRequest.BoxId,
             excludeRequestId: loanRequest.Id,
             cancellationToken: cancellationToken);
-        foreach (var other in otherPending.Where(other => other.Id != loanRequest.Id))
+        foreach (var other in otherPending)
             other.Status = LoanRequestStatus.Rejected;
 
         await loanRequestRepository.SaveChangesAsync(cancellationToken);
@@ -200,8 +198,7 @@ public sealed class LendingService(
         if (loanRequest.Status == LoanRequestStatus.Rejected)
             return ServiceResult<LoanRequestDto>.Conflict(AlreadyDecided);
 
-        // Rejecting an approved request revokes the approval, as long as the box was not handed over yet.
-        // That frees the box for another approval and for removing it from the list.
+        // Afwijzen trekt ook een goedkeuring in, zolang de doos nog niet is overgedragen
         if (loanRequest.Status == LoanRequestStatus.Approved
             && await loanRepository.HasLoanForRequestAsync(loanRequest.Id, cancellationToken))
             return ServiceResult<LoanRequestDto>.Conflict("Deze aanvraag is al een lening en kan niet meer worden ingetrokken.");
@@ -211,7 +208,6 @@ public sealed class LendingService(
         return ServiceResult<LoanRequestDto>.Ok(loanRequest.ToDto());
     }
 
-    // The condition is always stored trimmed
     private static bool TryGetCondition(string? value, out string condition, out string error)
     {
         condition = value?.Trim() ?? "";

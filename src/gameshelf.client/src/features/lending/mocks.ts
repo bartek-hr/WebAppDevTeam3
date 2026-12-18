@@ -322,8 +322,12 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 409 },
       )
     }
+    // Een openstaande of nog niet overgedragen goedkeuring telt als al aangevraagd
     const alreadyRequested = loanRequests.some(
-      (r) => r.boxId === box.id && r.requesterId === me.id && r.status === 'Pending',
+      (r) =>
+        r.boxId === box.id &&
+        r.requesterId === me.id &&
+        (r.status === 'Pending' || isAwaitingLoan(r)),
     )
     if (alreadyRequested) {
       return HttpResponse.json({ message: 'Je hebt deze doos al aangevraagd.' }, { status: 409 })
