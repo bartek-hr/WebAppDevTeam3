@@ -40,7 +40,10 @@ export function lateSince(returnDate: string) {
 }
 
 // The DTO has no requestId: started = the requester borrowed the box on or after the request date
-export function isLoanStarted(request: LoanRequest, loans: Loan[]) {
+export function isLoanStarted(
+  request: Pick<LoanRequest, 'boxId' | 'requesterId' | 'createdOn'>,
+  loans: Loan[],
+) {
   return loans.some(
     (loan) =>
       loan.boxId === request.boxId &&

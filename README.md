@@ -63,6 +63,9 @@ Then start everything with:
 dotnet run --project src/GameShelf.Server --launch-profile https
 ```
 
+To turn the mock data off without touching `.env.development`, create
+`src/gameshelf.client/.env.development.local` with `VITE_USE_MOCKS=false` (it is not committed).
+
 Then open https://localhost:7264. The backend starts the Vite dev server automatically (SpaProxy) and
 redirects you to http://localhost:5173. Calls to `/api/...` are forwarded to the backend. The API
 documentation is at https://localhost:7264/scalar. Stop everything with `Ctrl+C`.

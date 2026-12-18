@@ -59,6 +59,10 @@ export interface LoanRequest {
   requesterId: string
   status: LoanRequestStatus
   createdOn: string // order of arrival and "requested on"
+  // From the box, so the request stays readable after the box was removed from the lending list
+  ownerId: string
+  game: Game
+  isBoxRemoved: boolean
 }
 
 export interface Loan {

@@ -1,3 +1,4 @@
+using System.Text;
 using GameShelf.Server.Models;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Identity;
@@ -21,11 +22,18 @@ public sealed class AuthService(
     private const string DuplicateUserNameMessage = "Deze gebruikersnaam is al in gebruik.";
     private const string DuplicateEmailMessage = "Dit e-mailadres is al in gebruik.";
 
+    // bcrypt ignores everything after 72 bytes; an accented letter or emoji takes more than one byte
+    private const int MaxPasswordBytes = 72;
+
     public async Task<ServiceResult<AuthResponseDto>> RegisterAsync(RegisterRequest request)
     {
         var userName = request.UserName!.Trim();
         var email = request.Email!.Trim();
         var password = request.Password!;
+
+        if (Encoding.UTF8.GetByteCount(password) > MaxPasswordBytes)
+            return ServiceResult<AuthResponseDto>.BadRequest(
+                "Wachtwoord is te lang: gebruik maximaal 72 tekens. Letters met accenten en emoji tellen voor meer dan één teken.");
 
         if (await userManager.FindByNameAsync(userName) is not null)
             return ServiceResult<AuthResponseDto>.Conflict(DuplicateUserNameMessage);
@@ -60,7 +68,7 @@ public sealed class AuthService(
         var isCommittee = roles.Contains(AuthRoles.Committee, StringComparer.OrdinalIgnoreCase);
         var token = tokenGenerator.GenerateToken(member, roles);
 
-        return ServiceResult<AuthResponseDto>.Created(new AuthResponseDto(token, ToMemberDto(member, isCommittee)));
+        return ServiceResult<AuthResponseDto>.Created(new AuthResponseDto(token, member.ToDto(isCommittee)));
     }
 
     public async Task<ServiceResult<AuthResponseDto>> LoginAsync(LoginRequest request)
@@ -80,7 +88,7 @@ public sealed class AuthService(
         var isCommittee = roles.Contains(AuthRoles.Committee, StringComparer.OrdinalIgnoreCase);
         var token = tokenGenerator.GenerateToken(member, roles);
 
-        return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto(token, ToMemberDto(member, isCommittee)));
+        return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto(token, member.ToDto(isCommittee)));
     }
 
     public async Task<ServiceResult<MemberDto>> GetCurrentMemberAsync(string? memberId)
@@ -93,11 +101,8 @@ public sealed class AuthService(
             return ServiceResult<MemberDto>.Unauthorized();
 
         var isCommittee = await userManager.IsInRoleAsync(member, AuthRoles.Committee);
-        return ServiceResult<MemberDto>.Ok(ToMemberDto(member, isCommittee));
+        return ServiceResult<MemberDto>.Ok(member.ToDto(isCommittee));
     }
-
-    private static MemberDto ToMemberDto(Member member, bool isCommittee) =>
-        new(member.Id, member.UserName ?? string.Empty, member.Email ?? string.Empty, isCommittee);
 
     private static ServiceResult<AuthResponseDto> MapCreateFailure(IEnumerable<IdentityError> errors)
     {

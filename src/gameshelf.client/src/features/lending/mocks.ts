@@ -15,8 +15,10 @@ import {
 
 // Owner: Rayell. Mock endpoints for this feature (only active when VITE_USE_MOCKS=true).
 
-// Stored without derived fields, the mock calculates those for each response
-type BoxRecord = Omit<Box, 'isOnLoan'>
+// Stored without derived fields; the mock computes those per response.
+// A removed box is kept (isRemoved), like in the backend, so requests stay readable.
+type BoxRecord = Omit<Box, 'isOnLoan'> & { isRemoved?: boolean }
+type LoanRequestRecord = Omit<LoanRequest, 'ownerId' | 'game' | 'isBoxRemoved'>
 type LoanRecord = Omit<Loan, 'isLate'> & { requestId: number }
 
 const daysFromToday = (days: number) => toDateString(addDays(new Date(), days))
@@ -34,7 +36,7 @@ const request = (
   requesterId: string,
   status: LoanRequestStatus,
   createdOn: string,
-): LoanRequest => ({ id, boxId, requesterId, status, createdOn })
+): LoanRequestRecord => ({ id, boxId, requesterId, status, createdOn })
 
 // Members and games through the ids from auth/mocks and catalogue/mocks
 const seedBoxes = (): BoxRecord[] => [
@@ -48,7 +50,7 @@ const seedBoxes = (): BoxRecord[] => [
   box(8, 'm4', 17, 'Grote doos, kaarten gesleeved'),
 ]
 
-const seedLoanRequests = (): LoanRequest[] => [
+const seedLoanRequests = (): LoanRequestRecord[] => [
   request(1, 1, 'm6', 'Approved', '2019-03-01'),
   request(2, 2, 'm3', 'Pending', daysFromToday(-3)),
   request(3, 2, 'm4', 'Pending', daysFromToday(-2)),
@@ -126,8 +128,18 @@ export function resetLendingMocks() {
 const isBoxOnLoan = (boxId: number) =>
   loans.some((loan) => loan.boxId === boxId && !loan.returnedOn)
 
-export function toBoxDto(box: BoxRecord): Box {
+export function toBoxDto({ isRemoved: _isRemoved, ...box }: BoxRecord): Box {
   return { ...box, isOnLoan: isBoxOnLoan(box.id) }
+}
+
+// A box that is (still) on the lending list
+const findListedBox = (id: number) => boxes.find((b) => b.id === id && !b.isRemoved)
+
+// With the game and owner of the box, even when it was removed from the list; undefined when the box does not exist
+function toLoanRequestDto(loanRequest: LoanRequestRecord): LoanRequest | undefined {
+  const box = boxes.find((b) => b.id === loanRequest.boxId)
+  if (!box) return undefined
+  return { ...loanRequest, ownerId: box.ownerId, game: box.game, isBoxRemoved: !!box.isRemoved }
 }
 
 export function toLoanDto({ requestId: _requestId, ...loan }: LoanRecord): Loan {
@@ -152,15 +164,18 @@ function refuseBoxChange(box: BoxRecord, memberId: string, onLoanMessage: string
 
 const hasLoan = (requestId: number) => loans.some((loan) => loan.requestId === requestId)
 
-// Approved, but the box has not been handed over on a club night yet
-const isAwaitingLoan = (loanRequest: LoanRequest) =>
+// Approved, but the box has not been handed over at a club night yet
+const isAwaitingLoan = (loanRequest: LoanRequestRecord) =>
   loanRequest.status === 'Approved' && !hasLoan(loanRequest.id)
 
 const requestNotFound = () =>
   HttpResponse.json({ message: 'Deze aanvraag bestaat niet.' }, { status: 404 })
 
-// Only the owner of the box decides on a request, and only while it is pending
-function refuseDecision(loanRequest: LoanRequest, memberId: string) {
+const alreadyDecided = () =>
+  HttpResponse.json({ message: 'Over deze aanvraag is al beslist.' }, { status: 409 })
+
+// Only the owner of the box decides on a request, and only while the box is on the list
+function refuseDecision(loanRequest: LoanRequestRecord, memberId: string) {
   const box = boxes.find((b) => b.id === loanRequest.boxId)
   if (box?.ownerId !== memberId) {
     return HttpResponse.json(
@@ -168,9 +183,7 @@ function refuseDecision(loanRequest: LoanRequest, memberId: string) {
       { status: 403 },
     )
   }
-  if (loanRequest.status !== 'Pending') {
-    return HttpResponse.json({ message: 'Over deze aanvraag is al beslist.' }, { status: 409 })
-  }
+  if (box.isRemoved) return boxNotFound()
 }
 
 interface StartLoanBody {
@@ -191,7 +204,7 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 401 },
       )
     }
-    return HttpResponse.json(boxes.map(toBoxDto))
+    return HttpResponse.json(boxes.filter((b) => !b.isRemoved).map(toBoxDto))
   }),
 
   http.post('/api/boxes', async ({ request }) => {
@@ -226,7 +239,7 @@ export const lendingHandlers: HttpHandler[] = [
     if (!me) {
       return HttpResponse.json({ message: 'Log in om je doos aan te passen.' }, { status: 401 })
     }
-    const box = boxes.find((b) => b.id === Number(params.id))
+    const box = findListedBox(Number(params.id))
     if (!box) return boxNotFound()
     const refusal = refuseBoxChange(
       box,
@@ -250,7 +263,7 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 401 },
       )
     }
-    const box = boxes.find((b) => b.id === Number(params.id))
+    const box = findListedBox(Number(params.id))
     if (!box) return boxNotFound()
     const refusal = refuseBoxChange(
       box,
@@ -258,7 +271,14 @@ export const lendingHandlers: HttpHandler[] = [
       'Deze doos is uitgeleend en kan pas van de lijst als hij terug is.',
     )
     if (refusal) return refusal
-    boxes.splice(boxes.indexOf(box), 1)
+    if (loanRequests.some((r) => r.boxId === box.id && isAwaitingLoan(r))) {
+      return HttpResponse.json(
+        { message: 'Er is al een aanvraag goedgekeurd die nog geen lening is.' },
+        { status: 409 },
+      )
+    }
+    // Remove from the list but keep it: the requests and loans stay readable
+    box.isRemoved = true
     // Pending requests can no longer go ahead, so they are rejected
     for (const loanRequest of loanRequests) {
       if (loanRequest.boxId === box.id && loanRequest.status === 'Pending') {
@@ -276,7 +296,9 @@ export const lendingHandlers: HttpHandler[] = [
     }
     const myBoxIds = new Set(boxes.filter((b) => b.ownerId === me.id).map((b) => b.id))
     return HttpResponse.json(
-      loanRequests.filter((r) => r.requesterId === me.id || myBoxIds.has(r.boxId)),
+      loanRequests
+        .filter((r) => r.requesterId === me.id || myBoxIds.has(r.boxId))
+        .flatMap((r) => toLoanRequestDto(r) ?? []),
     )
   }),
 
@@ -285,7 +307,7 @@ export const lendingHandlers: HttpHandler[] = [
     if (!me) {
       return HttpResponse.json({ message: 'Log in om een doos aan te vragen.' }, { status: 401 })
     }
-    const box = boxes.find((b) => b.id === Number(params.id))
+    const box = findListedBox(Number(params.id))
     if (!box) return boxNotFound()
     if (box.ownerId === me.id) {
       return HttpResponse.json(
@@ -300,13 +322,17 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 409 },
       )
     }
+    // A pending request, or an approval not yet handed over, counts as already requested
     const alreadyRequested = loanRequests.some(
-      (r) => r.boxId === box.id && r.requesterId === me.id && r.status === 'Pending',
+      (r) =>
+        r.boxId === box.id &&
+        r.requesterId === me.id &&
+        (r.status === 'Pending' || isAwaitingLoan(r)),
     )
     if (alreadyRequested) {
       return HttpResponse.json({ message: 'Je hebt deze doos al aangevraagd.' }, { status: 409 })
     }
-    const created: LoanRequest = {
+    const created: LoanRequestRecord = {
       id: Math.max(0, ...loanRequests.map((r) => r.id)) + 1,
       boxId: box.id,
       requesterId: me.id,
@@ -314,7 +340,7 @@ export const lendingHandlers: HttpHandler[] = [
       createdOn: toDateString(new Date()),
     }
     loanRequests.push(created)
-    return HttpResponse.json(created, { status: 201 })
+    return HttpResponse.json(toLoanRequestDto(created), { status: 201 })
   }),
 
   http.post('/api/requests/:id/approve', ({ request, params }) => {
@@ -329,6 +355,7 @@ export const lendingHandlers: HttpHandler[] = [
     if (!loanRequest) return requestNotFound()
     const refusal = refuseDecision(loanRequest, me.id)
     if (refusal) return refusal
+    if (loanRequest.status !== 'Pending') return alreadyDecided()
     if (isBoxOnLoan(loanRequest.boxId)) {
       return HttpResponse.json(
         { message: 'Deze doos is uitgeleend en kan pas weer worden uitgeleend als hij terug is.' },
@@ -352,7 +379,7 @@ export const lendingHandlers: HttpHandler[] = [
         other.status = 'Rejected'
       }
     }
-    return HttpResponse.json(loanRequest)
+    return HttpResponse.json(toLoanRequestDto(loanRequest))
   }),
 
   http.post('/api/requests/:id/reject', ({ request, params }) => {
@@ -364,8 +391,16 @@ export const lendingHandlers: HttpHandler[] = [
     if (!loanRequest) return requestNotFound()
     const refusal = refuseDecision(loanRequest, me.id)
     if (refusal) return refusal
+    if (loanRequest.status === 'Rejected') return alreadyDecided()
+    // Rejecting also withdraws an approval, as long as the box has not been handed over
+    if (loanRequest.status === 'Approved' && hasLoan(loanRequest.id)) {
+      return HttpResponse.json(
+        { message: 'Deze aanvraag is al een lening en kan niet meer worden ingetrokken.' },
+        { status: 409 },
+      )
+    }
     loanRequest.status = 'Rejected'
-    return HttpResponse.json(loanRequest)
+    return HttpResponse.json(toLoanRequestDto(loanRequest))
   }),
 
   // Loans in which I lend out or borrow the box
@@ -416,7 +451,7 @@ export const lendingHandlers: HttpHandler[] = [
     const loanRequest = loanRequests.find((r) => r.id === Number(body.requestId))
     if (!loanRequest) return requestNotFound()
     const box = boxes.find((b) => b.id === loanRequest.boxId)
-    if (!box) return boxNotFound()
+    if (!box || box.isRemoved) return boxNotFound()
     if (box.ownerId !== me.id) {
       return HttpResponse.json(
         { message: 'Alleen de eigenaar van de doos kan een lening starten.' },

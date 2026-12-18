@@ -3,11 +3,14 @@ using GameShelf.Server.Data;
 using GameShelf.Server.Features.Auth;
 using GameShelf.Server.Features.Catalogue;
 using GameShelf.Server.Features.Collection;
+using GameShelf.Server.Features.Lending;
 using GameShelf.Server.Features.Members;
 using GameShelf.Server.Features.Shelves;
+using GameShelf.Server.Features.Trading;
 using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -32,9 +35,13 @@ builder.Services.AddDbContext<GameShelfDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("GameShelf")));
 
 // Repositories: the only classes that use GameShelfDbContext
+builder.Services.AddScoped<IBoxRepository, BoxRepository>();
 builder.Services.AddScoped<ICollectionRecordRepository, CollectionRecordRepository>();
 builder.Services.AddScoped<IGameRepository, GameRepository>();
+builder.Services.AddScoped<ILoanRepository, LoanRepository>();
+builder.Services.AddScoped<ILoanRequestRepository, LoanRequestRepository>();
 builder.Services.AddScoped<IMemberRepository, MemberRepository>();
+builder.Services.AddScoped<IOfferRepository, OfferRepository>();
 builder.Services.AddScoped<ISeedRepository, SeedRepository>();
 builder.Services.AddScoped<IShelfRepository, ShelfRepository>();
 builder.Services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
@@ -43,8 +50,11 @@ builder.Services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
 builder.Services.AddGameShelfAuth(builder.Configuration);
 builder.Services.AddScoped<ICatalogueService, CatalogueService>();
 builder.Services.AddScoped<ICollectionService, CollectionService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ILendingService, LendingService>();
 builder.Services.AddScoped<IShelvesService, ShelvesService>();
 builder.Services.AddScoped<IMembersService, MembersService>();
+builder.Services.AddScoped<ITradingService, TradingService>();
 builder.Services.AddScoped<IWishlistService, WishlistService>();
 
 // CORS & OpenAPI
@@ -56,9 +66,19 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Onverwachte fout: 500 zonder details naar buiten; de exception staat in de log
+// Onverwachte fout: 500 zonder details naar buiten; de exception staat in de log.
+// Twee gelijktijdige wijzigingen van dezelfde rij (RowVersion): de tweede krijgt een 409.
 app.UseExceptionHandler(errorApp => errorApp.Run(context =>
-    context.Response.WriteAsJsonAsync(ApiError.ForStatus(500))));
+{
+    if (context.Features.Get<IExceptionHandlerFeature>()?.Error is DbUpdateConcurrencyException)
+    {
+        context.Response.StatusCode = StatusCodes.Status409Conflict;
+        return context.Response.WriteAsJsonAsync(
+            new ApiError("Er is tegelijk iets anders gewijzigd. Vernieuw de pagina en probeer het opnieuw."));
+    }
+
+    return context.Response.WriteAsJsonAsync(ApiError.ForStatus(500));
+}));
 // Foutstatus zonder inhoud (bijv. 401, 403 of 404 van het framework) krijgt ook een melding
 app.UseStatusCodePages(context =>
     context.HttpContext.Response.WriteAsJsonAsync(ApiError.ForStatus(context.HttpContext.Response.StatusCode)));

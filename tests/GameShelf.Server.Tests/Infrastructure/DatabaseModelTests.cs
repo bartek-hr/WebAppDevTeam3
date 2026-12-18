@@ -35,4 +35,28 @@ public class DatabaseModelTests
         var status = context.Model.FindEntityType(typeof(Offer))!.FindProperty(nameof(Offer.Status))!;
         Assert.Equal(typeof(string), status.GetProviderClrType());
     }
+
+    [Fact]
+    public void A_loan_request_becomes_at_most_one_loan()
+    {
+        using var context = CreateContext();
+
+        var index = context.Model.FindEntityType(typeof(Loan))!.GetIndexes()
+            .Single(i => i.Properties.Single().Name == nameof(Loan.LoanRequestId));
+        Assert.True(index.IsUnique);
+        Assert.Equal("[LoanRequestId] IS NOT NULL", index.GetFilter());
+    }
+
+    [Theory]
+    [InlineData(typeof(LoanRequest))]
+    [InlineData(typeof(Offer))]
+    [InlineData(typeof(WishlistItem))]
+    public void Rows_changed_by_approve_or_accept_have_a_row_version(Type entity)
+    {
+        using var context = CreateContext();
+
+        var rowVersion = context.Model.FindEntityType(entity)!.FindProperty("RowVersion")!;
+        Assert.True(rowVersion.IsConcurrencyToken);
+        Assert.Equal("rowversion", rowVersion.GetColumnType());
+    }
 }

@@ -305,4 +305,80 @@ public class WishlistTests
             () => _service.UpdateAsync(
                 created.Id, "member123", dto));
     }
+
+    private async Task<int> CreateItemWithOfferAsync()
+    {
+        _context.Users.Add(new Member { Id = "bidder456", UserName = "Bidder" });
+        _context.Games.Add(new Game { Id = 2, Title = "Catan" });
+        await _context.SaveChangesAsync();
+
+        var created = await _service.CreateAsync("member123",
+            new CreateWishlistItemDto
+            {
+                GameId = 1,
+                Priority = 3,
+                Note = "Old note"
+            });
+
+        _context.Offers.Add(new Offer
+        {
+            WishlistItemId = created.Id,
+            OfferedById = "bidder456",
+            AskedGameId = 2,
+            CreatedOn = DateOnly.FromDateTime(DateTime.Today),
+            Status = OfferStatus.Open
+        });
+        await _context.SaveChangesAsync();
+
+        return created.Id;
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ShouldRejectItemWithOffers()
+    {
+        await SetupDatabase();
+        var itemId = await CreateItemWithOfferAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.DeleteAsync(itemId, "member123"));
+
+        Assert.True(await _context.WishlistItems.AnyAsync(item => item.Id == itemId));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ShouldRejectGameChangeWhenItemHasOffers()
+    {
+        await SetupDatabase();
+        var itemId = await CreateItemWithOfferAsync();
+
+        var dto = new UpdateWishlistItemDto
+        {
+            GameId = 2,
+            Priority = 3
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateAsync(itemId, "member123", dto));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ShouldAllowPriorityAndNoteChangeWhenItemHasOffers()
+    {
+        await SetupDatabase();
+        var itemId = await CreateItemWithOfferAsync();
+
+        var dto = new UpdateWishlistItemDto
+        {
+            GameId = 1,
+            Priority = 5,
+            Note = "Updated note"
+        };
+
+        var result = await _service.UpdateAsync(itemId, "member123", dto);
+
+        Assert.NotNull(result);
+        Assert.Equal(1, result.GameId);
+        Assert.Equal(5, result.Priority);
+        Assert.Equal("Updated note", result.Note);
+    }
 }

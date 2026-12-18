@@ -244,7 +244,7 @@ test.each([
   {
     name: 'vervuld item',
     itemId: 4,
-    status: 400,
+    status: 409,
     message: 'Dit item is al vervuld en neemt geen biedingen meer aan.',
   },
 ])('MSW weigert bod op $name met HTTP $status', async ({ itemId, status, message }) => {

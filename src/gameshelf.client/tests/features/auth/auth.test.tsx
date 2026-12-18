@@ -1,7 +1,10 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import type { RouteObject } from 'react-router-dom'
+import { api, TOKEN_KEY } from '@/api/client'
 import Layout from '@/components/layout/Layout'
+import { server } from '../../server'
 import { loginAs, renderRoutes } from '../../utils'
 import LoginPage from '@/features/auth/LoginPage'
 import ProtectedRoute from '@/features/auth/ProtectedRoute'
@@ -61,4 +64,35 @@ test('uitloggen gaat terug naar de inlogpagina', async () => {
   await user.click(screen.getByRole('button', { name: 'Uitloggen' }))
 
   expect(await screen.findByRole('heading', { name: 'Inloggen' })).toBeInTheDocument()
+})
+
+test('logt uit bij een verlopen sessie en gaat na het inloggen terug naar dezelfde pagina', async () => {
+  loginAs('m2')
+  renderRoutes(routes, '/catalogue')
+  await screen.findByRole('heading', { name: 'Testpagina' })
+
+  server.use(http.get('/api/games', () => new HttpResponse(null, { status: 401 })))
+  await expect(api.get('/games')).rejects.toMatchObject({ response: { status: 401 } })
+
+  expect(await screen.findByRole('heading', { name: 'Inloggen' })).toBeInTheDocument()
+  expect(localStorage.getItem(TOKEN_KEY)).toBeNull()
+  await fillInLogin('daan')
+  expect(await screen.findByRole('heading', { name: 'Testpagina' })).toBeInTheDocument()
+})
+
+test('een late 401 op een oud token logt het nieuwe lid niet uit', async () => {
+  loginAs('m2')
+  renderRoutes(routes, '/catalogue')
+  await screen.findByRole('heading', { name: 'Testpagina' })
+
+  server.use(
+    http.get('/api/games', () => {
+      loginAs('m1')
+      return new HttpResponse(null, { status: 401 })
+    }),
+  )
+  await expect(api.get('/games')).rejects.toMatchObject({ response: { status: 401 } })
+
+  expect(screen.getByRole('heading', { name: 'Testpagina' })).toBeInTheDocument()
+  expect(localStorage.getItem(TOKEN_KEY)).toBe('mock-token-m1')
 })
