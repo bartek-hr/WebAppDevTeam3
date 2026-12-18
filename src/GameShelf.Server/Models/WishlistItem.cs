@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace GameShelf.Server.Models;
 
-public class WishlistItem
+public class WishlistItem : IEntity
 {
     public int Id { get; set; }
     public string OwnerId { get; set; } = "";

@@ -1,7 +1,7 @@
 namespace GameShelf.Server.Models;
 
 // Of een lening te laat is wordt berekend uit ReturnDate en ReturnedOn, nooit opgeslagen
-public class Loan
+public class Loan : IEntity
 {
     public int Id { get; set; }
     public int BoxId { get; set; }

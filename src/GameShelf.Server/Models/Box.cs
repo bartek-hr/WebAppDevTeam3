@@ -1,7 +1,7 @@
 namespace GameShelf.Server.Models;
 
 // De fysieke doos op de uitleenlijst; staat los van de collectie van de eigenaar
-public class Box
+public class Box : IEntity
 {
     public int Id { get; set; }
     public string OwnerId { get; set; } = "";

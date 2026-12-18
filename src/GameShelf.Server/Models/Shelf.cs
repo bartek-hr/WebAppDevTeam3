@@ -1,6 +1,6 @@
 namespace GameShelf.Server.Models;
 
-public class Shelf
+public class Shelf : IEntity
 {
     public int Id { get; set; }
     public string OwnerId { get; set; } = "";
