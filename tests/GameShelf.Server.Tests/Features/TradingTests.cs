@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using GameShelf.Server.Features.Trading;
 using GameShelf.Server.Models;
 using GameShelf.Server.Shared;
@@ -11,6 +10,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using static GameShelf.Server.Tests.Infrastructure.TestApi;
+
 namespace GameShelf.Server.Tests.Features;
 
 public class TradingTests
@@ -19,11 +20,6 @@ public class TradingTests
     private const string BidderId = "m2";
     private const string ThirdId = "m3";
     private const string CommitteeId = "m4";
-
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
 
     // m1 owns Wingspan wishlist item W1, m4 (committee via Identity role) owns W2 (Wingspan), m3 owns W3 (Azul)
     private sealed record Scenario(
@@ -66,17 +62,6 @@ public class TradingTests
         return new Scenario(w1, w2, w3, wingspan, azul, catan);
     }
 
-    private static Game NewGame(string title, string publisher, int year) => new()
-    {
-        Title = title,
-        Publisher = publisher,
-        ReleaseYear = year,
-        Category = "Strategy",
-        MinPlayers = 2,
-        MaxPlayers = 4,
-        PlayingTimeMinutes = 60,
-    };
-
     private static Offer NewOffer(
         WishlistItem item,
         string bidderId,
@@ -91,9 +76,6 @@ public class TradingTests
         CreatedOn = createdOn,
         Status = status,
     };
-
-    private static async Task<string?> ReadErrorAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<ApiError>(JsonOptions))?.Message;
 
     private static Task<Offer> LoadOfferAsync(TestApiFactory factory, int id) =>
         factory.QueryAsync(db => db.Offers.AsNoTracking().SingleAsync(offer => offer.Id == id));
@@ -147,7 +129,7 @@ public class TradingTests
         Assert.Equal(BidderId, dto.OfferedById);
         Assert.Equal(scenario.Catan.Id, dto.AskedGame.Id);
         Assert.Equal("Catan", dto.AskedGame.Title);
-        Assert.Equal(factory.Clock.Today, dto.CreatedOn);
+        Assert.Equal(factory.Clock.ClubToday(), dto.CreatedOn);
         Assert.Equal(OfferStatus.Open, dto.Status);
         Assert.True(dto.IsValid);
 
@@ -259,7 +241,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var today = factory.Clock.Today;
+        var today = factory.Clock.ClubToday();
         var received = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today);
         var sent = NewOffer(s.CommitteeWingspan, OwnerId, s.Azul, today);
         var thirdParty = NewOffer(s.CommitteeWingspan, ThirdId, s.Catan, today);
@@ -304,7 +286,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var today = factory.Clock.Today;
+        var today = factory.Clock.ClubToday();
         var oldest = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today.AddDays(-2));
         var newerFirst = NewOffer(s.OwnerWingspan, BidderId, s.Azul, today);
         var newerSecond = NewOffer(s.OwnerWingspan, BidderId, s.Wingspan, today);
@@ -328,7 +310,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var today = factory.Clock.Today;
+        var today = factory.Clock.ClubToday();
         var openValid = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today);
         var openExpired = NewOffer(s.OwnerWingspan, BidderId, s.Azul, today.AddDays(-15));
         var accepted = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today, OfferStatus.Accepted);
@@ -358,7 +340,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday());
         await factory.SeedAsync(async db =>
         {
             db.Offers.Add(offer);
@@ -382,15 +364,15 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var createdOn = factory.Clock.Today;
+        var createdOn = factory.Clock.ClubToday();
         var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, createdOn);
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
             return Task.CompletedTask;
         });
-        factory.Clock.UtcNow = factory.Clock.UtcNow.AddDays(daysAfterCreation);
-        Assert.Equal(createdOn.AddDays(daysAfterCreation), factory.Clock.Today);
+        factory.Clock.Advance(TimeSpan.FromDays(daysAfterCreation));
+        Assert.Equal(createdOn.AddDays(daysAfterCreation), factory.Clock.ClubToday());
 
         var client = factory.CreateAuthenticatedClient(OwnerId);
         var overview = await client.GetFromJsonAsync<List<OfferOverviewDto>>("/api/offers", JsonOptions);
@@ -435,7 +417,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday());
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -458,7 +440,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today, status);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday(), status);
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -478,7 +460,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday());
         await factory.SeedAsync(async db =>
         {
             db.Offers.Add(offer);
@@ -499,7 +481,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var today = factory.Clock.Today;
+        var today = factory.Clock.ClubToday();
         var target = NewOffer(s.OwnerWingspan, BidderId, s.Catan, today);
         // Same bidder, same wishlist item
         var sameItem = NewOffer(s.OwnerWingspan, BidderId, s.Azul, today);
@@ -563,7 +545,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday());
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -586,7 +568,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today, status);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday(), status);
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -606,7 +588,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday());
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -647,7 +629,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday());
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -670,7 +652,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today, status);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday(), status);
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -690,7 +672,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday());
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -716,7 +698,7 @@ public class TradingTests
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
-        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today);
+        var offer = NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday());
         await factory.SeedAsync(db =>
         {
             db.Offers.Add(offer);
@@ -746,7 +728,7 @@ public class TradingTests
         var s = await SeedScenarioAsync(factory);
         await factory.SeedAsync(db =>
         {
-            db.Offers.Add(NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today));
+            db.Offers.Add(NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday()));
             return Task.CompletedTask;
         });
         var client = factory.CreateAuthenticatedClient(OwnerId);
@@ -761,13 +743,88 @@ public class TradingTests
     }
 
     [Fact]
+    public async Task Deleting_a_wishlist_item_with_only_closed_offers_deletes_them_too()
+    {
+        await using var factory = new TestApiFactory();
+        var s = await SeedScenarioAsync(factory);
+        await factory.SeedAsync(db =>
+        {
+            db.Offers.Add(NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday(), OfferStatus.Rejected));
+            db.Offers.Add(NewOffer(s.OwnerWingspan, ThirdId, s.Catan, factory.Clock.ClubToday(), OfferStatus.Cancelled));
+            return Task.CompletedTask;
+        });
+        var client = factory.CreateAuthenticatedClient(OwnerId);
+
+        var response = await client.DeleteAsync($"/api/wishlist/{s.OwnerWingspan.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(await factory.QueryAsync(db => db.Offers.AnyAsync(o => o.WishlistItemId == s.OwnerWingspan.Id)));
+    }
+
+    [Fact]
+    public async Task A_fulfilled_wishlist_item_can_be_deleted_with_its_accepted_offer()
+    {
+        await using var factory = new TestApiFactory();
+        var s = await SeedScenarioAsync(factory);
+        await factory.SeedAsync(async db =>
+        {
+            db.Offers.Add(NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday(), OfferStatus.Accepted));
+            (await db.WishlistItems.SingleAsync(item => item.Id == s.OwnerWingspan.Id)).IsFulfilled = true;
+        });
+        var client = factory.CreateAuthenticatedClient(OwnerId);
+
+        var response = await client.DeleteAsync($"/api/wishlist/{s.OwnerWingspan.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(await factory.QueryAsync(db => db.Offers.AnyAsync(o => o.WishlistItemId == s.OwnerWingspan.Id)));
+    }
+
+    [Fact]
+    public async Task Changing_the_game_of_a_wishlist_item_with_only_closed_offers_is_allowed()
+    {
+        await using var factory = new TestApiFactory();
+        var s = await SeedScenarioAsync(factory);
+        await factory.SeedAsync(db =>
+        {
+            db.Offers.Add(NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday(), OfferStatus.Cancelled));
+            return Task.CompletedTask;
+        });
+        var client = factory.CreateAuthenticatedClient(OwnerId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/wishlist/{s.OwnerWingspan.Id}",
+            new { gameId = s.Azul.Id, priority = 1 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(s.Azul.Id, (await LoadItemAsync(factory, s.OwnerWingspan.Id)).GameId);
+    }
+
+    [Fact]
+    public async Task Can_receive_offers_is_404_for_an_unknown_item_and_409_for_a_fulfilled_one()
+    {
+        await using var factory = new TestApiFactory();
+        var s = await SeedScenarioAsync(factory);
+        await factory.SeedAsync(async db =>
+            (await db.WishlistItems.SingleAsync(item => item.Id == s.OwnerWingspan.Id)).IsFulfilled = true);
+        var client = factory.CreateAuthenticatedClient(BidderId);
+
+        var unknown = await client.GetAsync("/api/wishlist/9999/can-receive-offers");
+        var fulfilled = await client.GetAsync($"/api/wishlist/{s.OwnerWingspan.Id}/can-receive-offers");
+        var open = await client.GetAsync($"/api/wishlist/{s.ThirdAzul.Id}/can-receive-offers");
+
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, fulfilled.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, open.StatusCode);
+    }
+
+    [Fact]
     public async Task Deleting_a_wishlist_item_with_offers_returns_409()
     {
         await using var factory = new TestApiFactory();
         var s = await SeedScenarioAsync(factory);
         await factory.SeedAsync(db =>
         {
-            db.Offers.Add(NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.Today));
+            db.Offers.Add(NewOffer(s.OwnerWingspan, BidderId, s.Catan, factory.Clock.ClubToday()));
             return Task.CompletedTask;
         });
         var client = factory.CreateAuthenticatedClient(OwnerId);

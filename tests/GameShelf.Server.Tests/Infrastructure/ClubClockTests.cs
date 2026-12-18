@@ -1,4 +1,5 @@
 using GameShelf.Server.Shared;
+using Microsoft.Extensions.Time.Testing;
 
 namespace GameShelf.Server.Tests.Infrastructure;
 
@@ -13,7 +14,7 @@ public class ClubClockTests
     [InlineData("2026-01-15T23:30:00Z", "2026-01-16")]
     public void Club_today_is_the_dutch_date_whatever_the_server_timezone(string utcNow, string expected)
     {
-        var clock = new FakeTimeProvider { UtcNow = DateTimeOffset.Parse(utcNow) };
+        var clock = new FakeTimeProvider(DateTimeOffset.Parse(utcNow));
 
         Assert.Equal(DateOnly.Parse(expected), clock.ClubToday());
     }

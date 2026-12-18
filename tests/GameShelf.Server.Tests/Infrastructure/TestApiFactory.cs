@@ -1,6 +1,10 @@
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using GameShelf.Server.Data;
+using GameShelf.Server.Models;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -11,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace GameShelf.Server.Tests.Infrastructure;
 
@@ -38,27 +43,15 @@ internal sealed class HeaderTestAuthHandler(
     }
 }
 
-// Settable clock, so tests control which day it is at the club
-internal sealed class FakeTimeProvider : TimeProvider
-{
-    // Midday UTC, so the Dutch date is the same day
-    public static readonly DateTimeOffset DefaultUtcNow = new(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
-    public static readonly DateOnly DefaultToday = new(2026, 6, 15);
-
-    public DateTimeOffset UtcNow { get; set; } = DefaultUtcNow;
-
-    public override DateTimeOffset GetUtcNow() => UtcNow;
-
-    // The date the services use: the Dutch date of UtcNow
-    public DateOnly Today => this.ClubToday();
-}
-
 // The API with its own in-memory database, the fake clock and header login
 internal sealed class TestApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _databaseName = $"GameShelfApiTests-{Guid.NewGuid():N}";
 
-    public FakeTimeProvider Clock { get; } = new();
+    // Midday UTC, so the Dutch date is the same day
+    public static readonly DateOnly StartDate = new(2026, 6, 15);
+
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -103,4 +96,27 @@ internal sealed class TestApiFactory : WebApplicationFactory<Program>
         client.DefaultRequestHeaders.Add(HeaderTestAuthHandler.UserIdHeader, userId);
         return client;
     }
+}
+
+// Shared by the API tests: JSON like the API writes it, and test data
+internal static class TestApi
+{
+    public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static async Task<string?> ReadErrorAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<ApiError>(JsonOptions))?.Message;
+
+    public static Game NewGame(string title, string publisher = "Test Publisher", int year = 2020) => new()
+    {
+        Title = title,
+        Publisher = publisher,
+        ReleaseYear = year,
+        Category = "Strategy",
+        MinPlayers = 2,
+        MaxPlayers = 4,
+        PlayingTimeMinutes = 60,
+    };
 }

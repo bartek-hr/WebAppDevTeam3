@@ -2,14 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using GameShelf.Server.Features.Lending;
 using GameShelf.Server.Models;
-using GameShelf.Server.Shared;
 using GameShelf.Server.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+
+using static GameShelf.Server.Tests.Infrastructure.TestApi;
 
 namespace GameShelf.Server.Tests.Features;
 
@@ -23,26 +23,7 @@ public class LendingTests
     private const string BoxNotListed = "Deze doos staat niet op de uitleenlijst.";
     private const string ApprovedAwaitingLoan = "Er is al een aanvraag goedgekeurd die nog geen lening is.";
 
-    private static readonly DateOnly Today = FakeTimeProvider.DefaultToday;
-
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
-
-    private static async Task<string?> ReadErrorMessageAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<ApiError>(JsonOptions))?.Message;
-
-    private static Game NewGame(string title) => new()
-    {
-        Title = title,
-        Publisher = "Test Publisher",
-        ReleaseYear = 2020,
-        Category = "Strategy",
-        MinPlayers = 2,
-        MaxPlayers = 4,
-        PlayingTimeMinutes = 60,
-    };
+    private static readonly DateOnly Today = TestApiFactory.StartDate;
 
     private static Box NewBox(string ownerId, Game game, string condition = "Compleet") =>
         new() { OwnerId = ownerId, Game = game, Condition = condition };
@@ -102,7 +83,7 @@ public class LendingTests
         var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("Log in om verder te gaan.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Log in om verder te gaan.", await ReadErrorAsync(response));
     }
 
     // ----- Offer a box -----
@@ -166,7 +147,7 @@ public class LendingTests
             JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Maximaal 500 tekens", await ReadErrorMessageAsync(response));
+        Assert.Equal("Maximaal 500 tekens", await ReadErrorAsync(response));
     }
 
     [Theory]
@@ -183,7 +164,7 @@ public class LendingTests
         var response = await client.PostAsJsonAsync("/api/boxes", new { gameId = game.Id, condition }, JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Beschrijf de staat van de doos", await ReadErrorMessageAsync(response));
+        Assert.Equal("Beschrijf de staat van de doos", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -198,7 +179,7 @@ public class LendingTests
         var response = await client.PostAsJsonAsync("/api/boxes", new { gameId = game.Id }, JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Beschrijf de staat van de doos", await ReadErrorMessageAsync(response));
+        Assert.Equal("Beschrijf de staat van de doos", await ReadErrorAsync(response));
     }
 
     [Theory]
@@ -215,7 +196,7 @@ public class LendingTests
         var response = await client.PostAsJsonAsync("/api/boxes", new { gameId, condition = "" }, JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Kies een game", await ReadErrorMessageAsync(response));
+        Assert.Equal("Kies een game", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -228,7 +209,7 @@ public class LendingTests
         var response = await client.PostAsJsonAsync("/api/boxes", new { condition = "Compleet" }, JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Kies een game", await ReadErrorMessageAsync(response));
+        Assert.Equal("Kies een game", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -243,7 +224,7 @@ public class LendingTests
 
         Assert.Equal(HttpStatusCode.BadRequest, invalidCondition.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, unknownGame.StatusCode);
-        Assert.Equal("Deze game staat niet in de catalogus.", await ReadErrorMessageAsync(unknownGame));
+        Assert.Equal("Deze game staat niet in de catalogus.", await ReadErrorAsync(unknownGame));
         Assert.Equal(0, await factory.QueryAsync(db => db.Boxes.CountAsync()));
     }
 
@@ -375,7 +356,7 @@ public class LendingTests
         var gone = await client.PutAsJsonAsync($"/api/boxes/{removed.Id}", new { condition = "Compleet" }, JsonOptions);
 
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
-        Assert.Equal(BoxNotListed, await ReadErrorMessageAsync(missing));
+        Assert.Equal(BoxNotListed, await ReadErrorAsync(missing));
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
     }
 
@@ -391,7 +372,7 @@ public class LendingTests
         var response = await client.PutAsJsonAsync($"/api/boxes/{box.Id}", new { condition = "" }, JsonOptions);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("Je kunt alleen je eigen dozen aanpassen.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Je kunt alleen je eigen dozen aanpassen.", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -406,7 +387,7 @@ public class LendingTests
         var response = await client.PutAsJsonAsync($"/api/boxes/{box.Id}", new { condition = "" }, JsonOptions);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Deze doos is uitgeleend en kan pas worden aangepast als hij terug is.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Deze doos is uitgeleend en kan pas worden aangepast als hij terug is.", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -442,7 +423,7 @@ public class LendingTests
         var response = await client.PutAsJsonAsync($"/api/boxes/{box.Id}", new { condition }, JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(message, await ReadErrorMessageAsync(response));
+        Assert.Equal(message, await ReadErrorAsync(response));
         var stored = await factory.QueryAsync(db => db.Boxes.AsNoTracking().SingleAsync());
         Assert.Equal("Oud", stored.Condition);
     }
@@ -462,7 +443,7 @@ public class LendingTests
             JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Maximaal 500 tekens", await ReadErrorMessageAsync(response));
+        Assert.Equal("Maximaal 500 tekens", await ReadErrorAsync(response));
     }
 
     // ----- Remove a box (soft delete) -----
@@ -527,7 +508,7 @@ public class LendingTests
         Assert.Equal(HttpStatusCode.NotFound, secondDelete.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, update.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, request.StatusCode);
-        Assert.Equal(BoxNotListed, await ReadErrorMessageAsync(request));
+        Assert.Equal(BoxNotListed, await ReadErrorAsync(request));
     }
 
     [Fact]
@@ -540,7 +521,7 @@ public class LendingTests
         var response = await client.DeleteAsync("/api/boxes/9999");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(BoxNotListed, await ReadErrorMessageAsync(response));
+        Assert.Equal(BoxNotListed, await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -555,7 +536,7 @@ public class LendingTests
         var response = await client.DeleteAsync($"/api/boxes/{box.Id}");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("Je kunt alleen je eigen dozen aanpassen.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Je kunt alleen je eigen dozen aanpassen.", await ReadErrorAsync(response));
         Assert.False((await factory.QueryAsync(db => db.Boxes.AsNoTracking().SingleAsync())).IsRemoved);
     }
 
@@ -571,7 +552,7 @@ public class LendingTests
         var response = await client.DeleteAsync($"/api/boxes/{box.Id}");
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Deze doos is uitgeleend en kan pas van de lijst als hij terug is.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Deze doos is uitgeleend en kan pas van de lijst als hij terug is.", await ReadErrorAsync(response));
         Assert.False((await factory.QueryAsync(db => db.Boxes.AsNoTracking().SingleAsync())).IsRemoved);
     }
 
@@ -589,7 +570,7 @@ public class LendingTests
         var response = await client.DeleteAsync($"/api/boxes/{box.Id}");
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(ApprovedAwaitingLoan, await ReadErrorMessageAsync(response));
+        Assert.Equal(ApprovedAwaitingLoan, await ReadErrorAsync(response));
         Assert.False((await factory.QueryAsync(db => db.Boxes.AsNoTracking().SingleAsync())).IsRemoved);
         Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single(r => r.Id == pending.Id).Status);
     }
@@ -649,7 +630,7 @@ public class LendingTests
         var response = await client.PostAsync("/api/boxes/9999/requests", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(BoxNotListed, await ReadErrorMessageAsync(response));
+        Assert.Equal(BoxNotListed, await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -664,7 +645,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/boxes/{box.Id}/requests", null);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("Je kunt je eigen doos niet aanvragen.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Je kunt je eigen doos niet aanvragen.", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -679,7 +660,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/boxes/{box.Id}/requests", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Deze doos is uitgeleend en kan pas worden aangevraagd als hij terug is.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Deze doos is uitgeleend en kan pas worden aangevraagd als hij terug is.", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -695,7 +676,24 @@ public class LendingTests
         var response = await client.PostAsync($"/api/boxes/{box.Id}/requests", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Je hebt deze doos al aangevraagd.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Je hebt deze doos al aangevraagd.", await ReadErrorAsync(response));
+        Assert.Single(await LoadRequestsAsync(factory));
+    }
+
+    [Fact]
+    public async Task Requesting_a_box_while_your_approval_awaits_handover_returns_409()
+    {
+        await using var factory = new TestApiFactory();
+        await SeedMembersAsync(factory);
+        var box = NewBox(Owner, NewGame("Wingspan"));
+        var approved = NewRequest(box, Borrower, LoanRequestStatus.Approved);
+        await factory.SeedAsync(db => { db.LoanRequests.Add(approved); return Task.CompletedTask; });
+        var client = factory.CreateAuthenticatedClient(Borrower);
+
+        var response = await client.PostAsync($"/api/boxes/{box.Id}/requests", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("Je hebt deze doos al aangevraagd.", await ReadErrorAsync(response));
         Assert.Single(await LoadRequestsAsync(factory));
     }
 
@@ -755,7 +753,7 @@ public class LendingTests
         var response = await client.PostAsync("/api/requests/9999/approve", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("Deze aanvraag bestaat niet.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Deze aanvraag bestaat niet.", await ReadErrorAsync(response));
     }
 
     [Theory]
@@ -777,7 +775,7 @@ public class LendingTests
         Assert.Equal(HttpStatusCode.Forbidden, asOutsider.StatusCode);
         Assert.Equal(
             "Alleen de eigenaar van de doos kan deze aanvraag goedkeuren of afwijzen.",
-            await ReadErrorMessageAsync(asRequester));
+            await ReadErrorAsync(asRequester));
         Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single().Status);
     }
 
@@ -801,7 +799,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/requests/{request.Id}/{action}", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Over deze aanvraag is al beslist.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Over deze aanvraag is al beslist.", await ReadErrorAsync(response));
         Assert.Equal(status, (await LoadRequestsAsync(factory)).Single().Status);
     }
 
@@ -823,7 +821,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/requests/{request.Id}/approve", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Deze doos is uitgeleend en kan pas weer worden uitgeleend als hij terug is.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Deze doos is uitgeleend en kan pas weer worden uitgeleend als hij terug is.", await ReadErrorAsync(response));
         Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single().Status);
     }
 
@@ -841,7 +839,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/requests/{pending.Id}/approve", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(ApprovedAwaitingLoan, await ReadErrorMessageAsync(response));
+        Assert.Equal(ApprovedAwaitingLoan, await ReadErrorAsync(response));
         Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single(r => r.Id == pending.Id).Status);
     }
 
@@ -859,7 +857,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/requests/{request.Id}/approve", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(BoxNotListed, await ReadErrorMessageAsync(response));
+        Assert.Equal(BoxNotListed, await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -941,7 +939,7 @@ public class LendingTests
         var response = await client.PostAsync("/api/requests/9999/reject", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("Deze aanvraag bestaat niet.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Deze aanvraag bestaat niet.", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -1007,7 +1005,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/requests/{approved.Id}/reject", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Deze aanvraag is al een lening en kan niet meer worden ingetrokken.", await ReadErrorMessageAsync(response));
+        Assert.Equal("Deze aanvraag is al een lening en kan niet meer worden ingetrokken.", await ReadErrorAsync(response));
         Assert.Equal(LoanRequestStatus.Approved, (await LoadRequestsAsync(factory)).Single().Status);
     }
 
@@ -1025,7 +1023,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/requests/{request.Id}/reject", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(BoxNotListed, await ReadErrorMessageAsync(response));
+        Assert.Equal(BoxNotListed, await ReadErrorAsync(response));
         Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single().Status);
     }
 
@@ -1049,7 +1047,7 @@ public class LendingTests
         var response = await client.PostAsync($"/api/requests/{pending.Id}/approve", null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(ApprovedAwaitingLoan, await ReadErrorMessageAsync(response));
+        Assert.Equal(ApprovedAwaitingLoan, await ReadErrorAsync(response));
     }
 
     // ----- JSON contract -----
