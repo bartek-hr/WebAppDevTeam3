@@ -69,7 +69,6 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
         {
             return BadRequest(new ApiError(ex.Message));
         }
-        // Fulfilled, or the game cannot change because offers exist: a state conflict
         catch (InvalidOperationException ex)
         {
             return Conflict(new ApiError(ex.Message));
@@ -99,9 +98,11 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
     [HttpGet("{id:int}/can-receive-offers")]
     public async Task<IActionResult> CanReceiveOffers(int id)
     {
-        var result = await wishlistService.CanReceiveOffersAsync(id);
-        if (!result)
-            return BadRequest(new ApiError("This wishlist item cannot receive offers."));
+        if (await wishlistService.GetByIdAsync(id) is null)
+            return NotFound();
+
+        if (!await wishlistService.CanReceiveOffersAsync(id))
+            return Conflict(new ApiError("This wishlist item cannot receive offers."));
 
         return Ok(new { canReceiveOffers = true });
     }

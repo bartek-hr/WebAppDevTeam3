@@ -156,3 +156,32 @@ describe('POST /api/wishlist-items/:id/offers', () => {
     await expectHttpError(api.post('/wishlist-items/9999/offers', { askedGameId: 11 }), 404)
   })
 })
+
+describe('wishlist-items met biedingen', () => {
+  test('een item met open biedingen kan niet weg en houdt zijn game', async () => {
+    // Item 1 van m1 heeft open biedingen
+    loginAs('m1')
+
+    await expectHttpError(api.delete('/wishlist/1'), 409)
+    await expectHttpError(api.put('/wishlist/1', { gameId: games[3].id, priority: 1 }), 409)
+  })
+
+  test('een vervuld item kan weg, met zijn geaccepteerde bod', async () => {
+    // Item 2 van m1 is vervuld door het geaccepteerde bod 3
+    loginAs('m1')
+
+    await api.delete('/wishlist/2')
+
+    expect(offers.some((offer) => offer.wishlistItemId === 2)).toBe(false)
+  })
+
+  test('verwijderen haalt de afgesloten biedingen op het item mee weg', async () => {
+    // Item 5 van m3: alleen afgesloten biedingen
+    for (const offer of offers.filter((o) => o.wishlistItemId === 5)) offer.status = 'Cancelled'
+    loginAs('m3')
+
+    await api.delete('/wishlist/5')
+
+    expect(offers.some((offer) => offer.wishlistItemId === 5)).toBe(false)
+  })
+})

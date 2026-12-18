@@ -11,8 +11,9 @@ public interface IWishlistItemRepository
     Task<List<WishlistItem>> GetAllAsync(int? gameId = null, string? ownerId = null, CancellationToken cancellationToken = default);
     Task<WishlistItem?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     Task<WishlistItem?> FindOwnedAsync(int id, string ownerId, CancellationToken cancellationToken = default);
-    Task<bool> HasOffersAsync(int wishlistItemId, CancellationToken cancellationToken = default);
+    Task<bool> HasOpenOffersAsync(int wishlistItemId, CancellationToken cancellationToken = default);
     Task AddAsync(WishlistItem item, CancellationToken cancellationToken = default);
+    // Also deletes the item's offers, which would block the delete in the database
     Task DeleteAsync(WishlistItem item, CancellationToken cancellationToken = default);
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
@@ -44,8 +45,10 @@ public sealed class WishlistItemRepository(GameShelfDbContext db) : IWishlistIte
     public Task<WishlistItem?> FindOwnedAsync(int id, string ownerId, CancellationToken cancellationToken = default) =>
         db.WishlistItems.FirstOrDefaultAsync(item => item.Id == id && item.OwnerId == ownerId, cancellationToken);
 
-    public Task<bool> HasOffersAsync(int wishlistItemId, CancellationToken cancellationToken = default) =>
-        db.Offers.AnyAsync(offer => offer.WishlistItemId == wishlistItemId, cancellationToken);
+    public Task<bool> HasOpenOffersAsync(int wishlistItemId, CancellationToken cancellationToken = default) =>
+        db.Offers.AnyAsync(
+            offer => offer.WishlistItemId == wishlistItemId && offer.Status == OfferStatus.Open,
+            cancellationToken);
 
     public Task AddAsync(WishlistItem item, CancellationToken cancellationToken = default)
     {
@@ -53,10 +56,11 @@ public sealed class WishlistItemRepository(GameShelfDbContext db) : IWishlistIte
         return db.SaveChangesAsync(cancellationToken);
     }
 
-    public Task DeleteAsync(WishlistItem item, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(WishlistItem item, CancellationToken cancellationToken = default)
     {
+        db.Offers.RemoveRange(await db.Offers.Where(offer => offer.WishlistItemId == item.Id).ToListAsync(cancellationToken));
         db.WishlistItems.Remove(item);
-        return db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
