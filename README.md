@@ -118,3 +118,8 @@ Mvc.Testing and EF Core InMemory.
 
 > `nuget.config` in the root only uses nuget.org, so that personal or company feeds
 > do not break the restore.
+
+## Language
+
+READMEs and code comments are in English. Texts that the user sees, such as labels, error
+messages and test data, stay in Dutch, and so do the documents in `docs/`.

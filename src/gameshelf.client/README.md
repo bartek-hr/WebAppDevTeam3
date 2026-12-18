@@ -21,3 +21,5 @@ src/gameshelf.client/
 ```
 
 Use the path alias `@/` to import directly from `src/` in `tests/` (or in deep folders in `src/`).
+
+Comments are in English; texts that the user sees stay in Dutch (see the README in the root).
