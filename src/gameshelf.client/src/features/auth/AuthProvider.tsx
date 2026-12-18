@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, TOKEN_KEY } from '../../api/client'
 import type { Member } from '../../types'
@@ -61,6 +62,22 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setMember(null)
     queryClient.clear()
   }, [queryClient])
+
+  // Session expired: log out, after which ProtectedRoute redirects to /login. A late answer to a
+  // request with an older token must not log out the member who is logged in now.
+  useEffect(() => {
+    const id = api.interceptors.response.use(undefined, (error: unknown) => {
+      if (
+        isAxiosError(error) &&
+        error.response?.status === 401 &&
+        error.config?.headers.Authorization === `Bearer ${localStorage.getItem(TOKEN_KEY)}`
+      ) {
+        logout()
+      }
+      return Promise.reject(error)
+    })
+    return () => api.interceptors.response.eject(id)
+  }, [logout])
 
   const value = useMemo(
     () => ({
