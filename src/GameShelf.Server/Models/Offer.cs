@@ -6,7 +6,7 @@ namespace GameShelf.Server.Models;
 public enum OfferStatus { Open, Accepted, Rejected, Cancelled }
 
 // Of een bod nog geldig is wordt berekend uit CreatedOn, nooit opgeslagen
-public class Offer
+public class Offer : IEntity
 {
     public int Id { get; set; }
     public int WishlistItemId { get; set; }

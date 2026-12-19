@@ -4,7 +4,7 @@ namespace GameShelf.Server.Models;
 
 // Bevestigde plek of wachtlijst; CreatedAt bepaalt de volgorde op de wachtlijst
 [Index(nameof(SessionId), nameof(MemberId), IsUnique = true)]
-public class Signup
+public class Signup : IEntity
 {
     public int Id { get; set; }
     public int SessionId { get; set; }

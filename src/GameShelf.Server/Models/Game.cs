@@ -1,7 +1,7 @@
 namespace GameShelf.Server.Models;
 
 // Eén game is één editie: de NL- en EN-editie van dezelfde titel zijn twee games
-public class Game
+public class Game : IEntity
 {
     public int Id { get; set; }
     public string Title { get; set; } = "";
