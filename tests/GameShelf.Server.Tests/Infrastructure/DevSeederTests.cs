@@ -34,7 +34,7 @@ public class DevSeederTests
         Assert.True(await userManager.CheckPasswordAsync(sanne, DevSeeder.DemoPassword));
         var daan = await userManager.FindByNameAsync("daan");
         Assert.False(await userManager.IsInRoleAsync(daan!, AuthRoles.Committee));
-        Assert.Equal(2, await db.Games.CountAsync(g => g.Title == "Catan"));
+        Assert.Equal(2, await db.Games.CountAsync(game => game.Title == "Catan"));
     }
 
     [Fact]
@@ -46,9 +46,9 @@ public class DevSeederTests
 
         await SeedAsync(scope.ServiceProvider);
         db.Games.Add(new Game { Title = "Eigen game", Publisher = "Zelf", ReleaseYear = 2026 });
-        db.CollectionRecords.Remove(await db.CollectionRecords.FirstAsync(r => r.Status == RecordStatus.InProgress));
+        db.CollectionRecords.Remove(await db.CollectionRecords.FirstAsync(record => record.Status == RecordStatus.InProgress));
         db.Shelves.Remove(await db.Shelves.FirstAsync());
-        db.WishlistItems.Remove(await db.WishlistItems.FirstAsync(w => w.Offers.Count == 0));
+        db.WishlistItems.Remove(await db.WishlistItems.FirstAsync(item => item.Offers.Count == 0));
         await db.SaveChangesAsync();
         var members = await db.Users.CountAsync();
         var games = await db.Games.CountAsync();
@@ -84,21 +84,21 @@ public class DevSeederTests
         await SeedAsync(scope.ServiceProvider);
 
         // The box at the cousin's: gone since 2019 and never returned
-        var lateLoan = await db.Loans.SingleAsync(l => l.ReturnedOn == null && l.ReturnDate < today);
+        var lateLoan = await db.Loans.SingleAsync(loan => loan.ReturnedOn == null && loan.ReturnDate < today);
         Assert.Equal(2019, lateLoan.ReturnDate.Year);
 
         // 12 signups for 5 spots: the first five are confirmed
-        var session = await db.GameSessions.Include(s => s.Signups).SingleAsync();
+        var session = await db.GameSessions.Include(gameSession => gameSession.Signups).SingleAsync();
         Assert.Equal(5, session.Capacity);
         Assert.Equal(12, session.Signups.Count);
-        var inOrder = session.Signups.OrderBy(s => s.CreatedAt).ToList();
-        Assert.All(inOrder.Take(5), s => Assert.True(s.IsConfirmed));
-        Assert.All(inOrder.Skip(5), s => Assert.False(s.IsConfirmed));
+        var inOrder = session.Signups.OrderBy(signup => signup.CreatedAt).ToList();
+        Assert.All(inOrder.Take(5), signup => Assert.True(signup.IsConfirmed));
+        Assert.All(inOrder.Skip(5), signup => Assert.False(signup.IsConfirmed));
         Assert.True(session.StartsAt > DateTime.Now);
 
         // An open offer older than 14 days has expired
         Assert.Contains(await db.Offers.ToListAsync(),
-            o => o.Status == OfferStatus.Open && o.CreatedOn < today.AddDays(-14));
+            offer => offer.Status == OfferStatus.Open && offer.CreatedOn < today.AddDays(-14));
     }
 
     [Fact]
@@ -110,14 +110,14 @@ public class DevSeederTests
 
         await SeedAsync(scope.ServiceProvider);
 
-        var daan = await db.Users.SingleAsync(u => u.UserName == "daan");
+        var daan = await db.Users.SingleAsync(user => user.UserName == "daan");
         Assert.Equal(3, await db.CollectionRecords.CountAsync(
-            r => r.OwnerId == daan.Id && r.Status == RecordStatus.InProgress));
+            record => record.OwnerId == daan.Id && record.Status == RecordStatus.InProgress));
 
-        var shelves = await db.Shelves.Include(s => s.Records).Where(s => s.OwnerId == daan.Id).ToListAsync();
-        Assert.Contains(shelves, s => s.IsPublic);
-        Assert.Contains(shelves, s => !s.IsPublic);
-        Assert.Equal(3, shelves.Single(s => s.Name == "Campagnes").Records.Count);
-        Assert.All(shelves.SelectMany(s => s.Records), r => Assert.Equal(daan.Id, r.OwnerId));
+        var shelves = await db.Shelves.Include(shelf => shelf.Records).Where(shelf => shelf.OwnerId == daan.Id).ToListAsync();
+        Assert.Contains(shelves, shelf => shelf.IsPublic);
+        Assert.Contains(shelves, shelf => !shelf.IsPublic);
+        Assert.Equal(3, shelves.Single(shelf => shelf.Name == "Campagnes").Records.Count);
+        Assert.All(shelves.SelectMany(shelf => shelf.Records), record => Assert.Equal(daan.Id, record.OwnerId));
     }
 }

@@ -522,14 +522,14 @@ public sealed class CollectionTests : IDisposable
         // The record is gone from the collection
         var remaining = await client.GetFromJsonAsync<List<CollectionRecordDto>>("/api/collection", JsonOptions);
         Assert.NotNull(remaining);
-        Assert.Equal([keptRecordId], remaining.Select(r => r.Id));
+        Assert.Equal([keptRecordId], remaining.Select(record => record.Id));
 
         // The record is removed from all shelves, but the other record stays
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-        var shelfOne = await db.Shelves.Include(s => s.Records).SingleAsync(s => s.Id == shelfOneId);
-        var shelfTwo = await db.Shelves.Include(s => s.Records).SingleAsync(s => s.Id == shelfTwoId);
-        Assert.Equal([keptRecordId], shelfOne.Records.Select(r => r.Id));
+        var shelfOne = await db.Shelves.Include(shelf => shelf.Records).SingleAsync(shelf => shelf.Id == shelfOneId);
+        var shelfTwo = await db.Shelves.Include(shelf => shelf.Records).SingleAsync(shelf => shelf.Id == shelfTwoId);
+        Assert.Equal([keptRecordId], shelfOne.Records.Select(record => record.Id));
         Assert.Empty(shelfTwo.Records);
     }
 

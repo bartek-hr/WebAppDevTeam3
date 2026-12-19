@@ -472,22 +472,22 @@ public class LendingTests
         var boxes = await ownerClient.GetFromJsonAsync<List<BoxDto>>("/api/boxes", JsonOptions);
         Assert.Equal(otherBox.Id, Assert.Single(boxes!).Id);
 
-        var stored = await factory.QueryAsync(db => db.Boxes.AsNoTracking().SingleAsync(b => b.Id == box.Id));
+        var stored = await factory.QueryAsync(db => db.Boxes.AsNoTracking().SingleAsync(candidate => candidate.Id == box.Id));
         Assert.True(stored.IsRemoved);
 
         var requests = await LoadRequestsAsync(factory);
-        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(r => r.Id == pending.Id).Status);
-        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(r => r.Id == otherPending.Id).Status);
-        Assert.Equal(LoanRequestStatus.Pending, requests.Single(r => r.Id == untouched.Id).Status);
+        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(request => request.Id == pending.Id).Status);
+        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(request => request.Id == otherPending.Id).Status);
+        Assert.Equal(LoanRequestStatus.Pending, requests.Single(request => request.Id == untouched.Id).Status);
 
         // The requester still sees the rejected request, with the game and owner of the removed box
         var visible = await borrowerClient.GetFromJsonAsync<List<LoanRequestDto>>("/api/requests", JsonOptions);
-        var rejected = visible!.Single(r => r.Id == pending.Id);
+        var rejected = visible!.Single(request => request.Id == pending.Id);
         Assert.Equal(LoanRequestStatus.Rejected, rejected.Status);
         Assert.Equal("Wingspan", rejected.Game.Title);
         Assert.Equal(Owner, rejected.OwnerId);
         Assert.True(rejected.IsBoxRemoved);
-        Assert.False(visible!.Single(r => r.Id == untouched.Id).IsBoxRemoved);
+        Assert.False(visible!.Single(request => request.Id == untouched.Id).IsBoxRemoved);
     }
 
     [Fact]
@@ -572,7 +572,7 @@ public class LendingTests
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(ApprovedAwaitingLoan, await ReadErrorAsync(response));
         Assert.False((await factory.QueryAsync(db => db.Boxes.AsNoTracking().SingleAsync())).IsRemoved);
-        Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single(r => r.Id == pending.Id).Status);
+        Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single(request => request.Id == pending.Id).Status);
     }
 
     [Fact]
@@ -736,7 +736,7 @@ public class LendingTests
         var ownerRequests = await ownerClient.GetFromJsonAsync<List<LoanRequestDto>>("/api/requests", JsonOptions);
         var outsiderResponse = await outsiderClient.GetAsync("/api/requests");
 
-        Assert.Equal([receivedOlder.Id, made.Id, received.Id], ownerRequests!.Select(r => r.Id).ToArray());
+        Assert.Equal([receivedOlder.Id, made.Id, received.Id], ownerRequests!.Select(request => request.Id).ToArray());
         Assert.Equal(HttpStatusCode.OK, outsiderResponse.StatusCode);
         Assert.Empty((await outsiderResponse.Content.ReadFromJsonAsync<List<LoanRequestDto>>(JsonOptions))!);
     }
@@ -840,7 +840,7 @@ public class LendingTests
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(ApprovedAwaitingLoan, await ReadErrorAsync(response));
-        Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single(r => r.Id == pending.Id).Status);
+        Assert.Equal(LoanRequestStatus.Pending, (await LoadRequestsAsync(factory)).Single(request => request.Id == pending.Id).Status);
     }
 
     [Fact]
@@ -890,7 +890,7 @@ public class LendingTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var dto = await response.Content.ReadFromJsonAsync<LoanRequestDto>(JsonOptions);
         Assert.Equal(LoanRequestStatus.Approved, dto!.Status);
-        Assert.Equal(LoanRequestStatus.Approved, (await LoadRequestsAsync(factory)).Single(r => r.Id == request.Id).Status);
+        Assert.Equal(LoanRequestStatus.Approved, (await LoadRequestsAsync(factory)).Single(candidate => candidate.Id == request.Id).Status);
     }
 
     [Fact]
@@ -920,11 +920,11 @@ public class LendingTests
         Assert.Equal(target.Id, dto.Id);
 
         var requests = await LoadRequestsAsync(factory);
-        Assert.Equal(LoanRequestStatus.Approved, requests.Single(r => r.Id == target.Id).Status);
-        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(r => r.Id == first.Id).Status);
-        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(r => r.Id == third.Id).Status);
-        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(r => r.Id == previouslyRejected.Id).Status);
-        Assert.Equal(LoanRequestStatus.Pending, requests.Single(r => r.Id == onSecondBox.Id).Status);
+        Assert.Equal(LoanRequestStatus.Approved, requests.Single(request => request.Id == target.Id).Status);
+        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(request => request.Id == first.Id).Status);
+        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(request => request.Id == third.Id).Status);
+        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(request => request.Id == previouslyRejected.Id).Status);
+        Assert.Equal(LoanRequestStatus.Pending, requests.Single(request => request.Id == onSecondBox.Id).Status);
     }
 
     // ----- Reject -----
@@ -959,8 +959,8 @@ public class LendingTests
         var dto = await response.Content.ReadFromJsonAsync<LoanRequestDto>(JsonOptions);
         Assert.Equal(LoanRequestStatus.Rejected, dto!.Status);
         var requests = await LoadRequestsAsync(factory);
-        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(r => r.Id == target.Id).Status);
-        Assert.Equal(LoanRequestStatus.Pending, requests.Single(r => r.Id == other.Id).Status);
+        Assert.Equal(LoanRequestStatus.Rejected, requests.Single(request => request.Id == target.Id).Status);
+        Assert.Equal(LoanRequestStatus.Pending, requests.Single(request => request.Id == other.Id).Status);
     }
 
     [Fact]

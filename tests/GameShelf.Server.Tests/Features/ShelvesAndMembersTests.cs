@@ -136,7 +136,7 @@ public class ShelvesAndMembersTests
         await factory.SeedAsync(async db =>
         {
             db.Users.AddRange(sanne, daan, lotte);
-            var committeeRole = await db.Roles.FirstOrDefaultAsync(r => r.NormalizedName == "COMMITTEE");
+            var committeeRole = await db.Roles.FirstOrDefaultAsync(role => role.NormalizedName == "COMMITTEE");
             if (committeeRole is null)
             {
                 committeeRole = new IdentityRole { Id = "role-committee", Name = "Committee", NormalizedName = "COMMITTEE" };
@@ -205,7 +205,7 @@ public class ShelvesAndMembersTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-            recordId = await db.CollectionRecords.Select(r => r.Id).SingleAsync();
+            recordId = await db.CollectionRecords.Select(record => record.Id).SingleAsync();
         }
 
         var sanneClient = factory.CreateAuthenticatedClient(sanne.Id);
@@ -242,8 +242,8 @@ public class ShelvesAndMembersTests
         var ownShelves = await sanneClient.GetFromJsonAsync<List<ShelfDto>>("/api/shelves", JsonOptions);
         Assert.NotNull(ownShelves);
         Assert.Equal(2, ownShelves.Count);
-        Assert.Contains(ownShelves, s => s.Id == privateShelf.Id && !s.IsPublic);
-        Assert.Contains(ownShelves, s => s.Id == publicShelf.Id && s.IsPublic);
+        Assert.Contains(ownShelves, shelf => shelf.Id == privateShelf.Id && !shelf.IsPublic);
+        Assert.Contains(ownShelves, shelf => shelf.Id == publicShelf.Id && shelf.IsPublic);
 
         var daanOwnShelves = await daanClient.GetFromJsonAsync<List<ShelfDto>>("/api/shelves", JsonOptions);
         Assert.NotNull(daanOwnShelves);
@@ -281,7 +281,7 @@ public class ShelvesAndMembersTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-            Assert.True(await db.CollectionRecords.AnyAsync(r => r.Id == recordId));
+            Assert.True(await db.CollectionRecords.AnyAsync(record => record.Id == recordId));
         }
     }
 
@@ -353,9 +353,9 @@ public class ShelvesAndMembersTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-            sanneShelfId = await db.Shelves.Select(s => s.Id).SingleAsync();
-            sanneRecordId = await db.CollectionRecords.Where(r => r.OwnerId == sanne.Id).Select(r => r.Id).SingleAsync();
-            daanRecordId = await db.CollectionRecords.Where(r => r.OwnerId == daan.Id).Select(r => r.Id).SingleAsync();
+            sanneShelfId = await db.Shelves.Select(shelf => shelf.Id).SingleAsync();
+            sanneRecordId = await db.CollectionRecords.Where(record => record.OwnerId == sanne.Id).Select(record => record.Id).SingleAsync();
+            daanRecordId = await db.CollectionRecords.Where(record => record.OwnerId == daan.Id).Select(record => record.Id).SingleAsync();
         }
 
         var sanneClient = factory.CreateAuthenticatedClient(sanne.Id);
@@ -478,9 +478,9 @@ public class ShelvesAndMembersTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-            publicShelfId = await db.Shelves.Where(s => s.IsPublic).Select(s => s.Id).SingleAsync();
-            privateShelfId = await db.Shelves.Where(s => !s.IsPublic).Select(s => s.Id).SingleAsync();
-            wingspanRecordId = await db.CollectionRecords.Where(r => r.GameId == wingspan.Id).Select(r => r.Id).SingleAsync();
+            publicShelfId = await db.Shelves.Where(shelf => shelf.IsPublic).Select(shelf => shelf.Id).SingleAsync();
+            privateShelfId = await db.Shelves.Where(shelf => !shelf.IsPublic).Select(shelf => shelf.Id).SingleAsync();
+            wingspanRecordId = await db.CollectionRecords.Where(record => record.GameId == wingspan.Id).Select(record => record.Id).SingleAsync();
         }
 
         var sanneClient = factory.CreateAuthenticatedClient(sanne.Id);
@@ -540,15 +540,15 @@ public class ShelvesAndMembersTests
         Assert.Equal(3, members.Count);
 
         // The only source of truth is the Identity role Committee (the Member.IsCommittee column alone does not count)
-        var sanneDto = Assert.Single(members, m => m.Id == sanne.Id);
+        var sanneDto = Assert.Single(members, member => member.Id == sanne.Id);
         Assert.Equal("sanne", sanneDto.UserName);
         Assert.Equal("sanne@gameshelf.test", sanneDto.Email);
         Assert.False(sanneDto.IsCommittee);
 
-        var daanDto = Assert.Single(members, m => m.Id == daan.Id);
+        var daanDto = Assert.Single(members, member => member.Id == daan.Id);
         Assert.False(daanDto.IsCommittee);
 
-        var lotteDto = Assert.Single(members, m => m.Id == lotte.Id);
+        var lotteDto = Assert.Single(members, member => member.Id == lotte.Id);
         Assert.True(lotteDto.IsCommittee); // via Identity "Committee" role
 
         var singleLotte = await client.GetFromJsonAsync<MemberDto>($"/api/members/{lotte.Id}", JsonOptions);
@@ -580,8 +580,8 @@ public class ShelvesAndMembersTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-            recordId = await db.CollectionRecords.Select(r => r.Id).SingleAsync();
-            shelfId = await db.Shelves.Select(s => s.Id).SingleAsync();
+            recordId = await db.CollectionRecords.Select(record => record.Id).SingleAsync();
+            shelfId = await db.Shelves.Select(shelf => shelf.Id).SingleAsync();
         }
 
         var sanneClient = factory.CreateAuthenticatedClient(sanne.Id);
@@ -612,7 +612,7 @@ public class ShelvesAndMembersTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-            var remainingRecord = await db.CollectionRecords.Include(r => r.Shelves).SingleAsync(r => r.Id == recordId);
+            var remainingRecord = await db.CollectionRecords.Include(record => record.Shelves).SingleAsync(record => record.Id == recordId);
             Assert.Empty(remainingRecord.Shelves);
         }
     }
@@ -637,8 +637,8 @@ public class ShelvesAndMembersTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-            recordId = await db.CollectionRecords.Select(r => r.Id).SingleAsync();
-            shelfId = await db.Shelves.Select(s => s.Id).SingleAsync();
+            recordId = await db.CollectionRecords.Select(record => record.Id).SingleAsync();
+            shelfId = await db.Shelves.Select(shelf => shelf.Id).SingleAsync();
         }
 
         var sanneClient = factory.CreateAuthenticatedClient(sanne.Id);

@@ -42,7 +42,7 @@ public class DatabaseModelTests
         using var context = CreateContext();
 
         var index = context.Model.FindEntityType(typeof(Loan))!.GetIndexes()
-            .Single(i => i.Properties.Single().Name == nameof(Loan.LoanRequestId));
+            .Single(index => index.Properties.Single().Name == nameof(Loan.LoanRequestId));
         Assert.True(index.IsUnique);
         Assert.Equal("[LoanRequestId] IS NOT NULL", index.GetFilter());
     }

@@ -137,7 +137,7 @@ public class AuthTests
 
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
-        var stored = await db.Users.SingleAsync(u => u.Id == auth.Member.Id);
+        var stored = await db.Users.SingleAsync(user => user.Id == auth.Member.Id);
         Assert.StartsWith("$2a$", stored.PasswordHash);
         Assert.True(BCrypt.Net.BCrypt.Verify(password, stored.PasswordHash));
     }
