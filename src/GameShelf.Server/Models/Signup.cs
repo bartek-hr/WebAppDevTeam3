@@ -4,7 +4,7 @@ namespace GameShelf.Server.Models;
 
 // Confirmed spot or waiting list; CreatedAt determines the order on the waiting list
 [Index(nameof(SessionId), nameof(MemberId), IsUnique = true)]
-public class Signup
+public class Signup : IEntity
 {
     public int Id { get; set; }
     public int SessionId { get; set; }

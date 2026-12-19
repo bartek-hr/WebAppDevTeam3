@@ -7,7 +7,7 @@ public enum RecordStatus { NotPlayed, InProgress, Played }
 
 // One record per game a member owns
 [Index(nameof(OwnerId), nameof(GameId), IsUnique = true)]
-public class CollectionRecord
+public class CollectionRecord : IEntity
 {
     public int Id { get; set; }
     public string OwnerId { get; set; } = "";

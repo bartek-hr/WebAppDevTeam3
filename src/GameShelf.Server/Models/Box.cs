@@ -1,7 +1,7 @@
 namespace GameShelf.Server.Models;
 
 // The physical box on the lending list; separate from the owner's collection
-public class Box
+public class Box : IEntity
 {
     public int Id { get; set; }
     public string OwnerId { get; set; } = "";

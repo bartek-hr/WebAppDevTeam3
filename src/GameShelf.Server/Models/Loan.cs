@@ -1,7 +1,7 @@
 namespace GameShelf.Server.Models;
 
 // Whether a loan is late is computed from ReturnDate and ReturnedOn, never stored
-public class Loan
+public class Loan : IEntity
 {
     public int Id { get; set; }
     public int BoxId { get; set; }

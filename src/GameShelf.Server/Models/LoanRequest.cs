@@ -5,7 +5,7 @@ namespace GameShelf.Server.Models;
 // The names equal the values in src/types/index.ts and are stored as text
 public enum LoanRequestStatus { Pending, Approved, Rejected }
 
-public class LoanRequest
+public class LoanRequest : IEntity
 {
     public int Id { get; set; }
     public int BoxId { get; set; }
