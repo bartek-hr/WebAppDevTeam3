@@ -25,7 +25,7 @@ export default function SessionsPage() {
   const sessions = useSessions()
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
 
-  // Komende avonden, ook de geannuleerde: wie zich had aangemeld moet zien dat het niet doorgaat
+  // Upcoming game nights, including cancelled ones: whoever signed up must see that it is off
   const upcoming = (sessions.data ?? [])
     .filter((session) => session.date >= today)
     .sort(

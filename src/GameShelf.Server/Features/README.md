@@ -1,19 +1,19 @@
-# Backend-structuur (`GameShelf.Server`)
+# Backend structure (`GameShelf.Server`)
 
-De backend volgt dezelfde indeling per domein als de frontend (`src/gameshelf.client/src/features/`).
-Elke map komt 1-op-1 overeen met een API-domein en C#-namespace, zodat ieder teamlid in één map kan werken.
+The backend has the same layout per domain as the frontend (`src/gameshelf.client/src/features/`).
+Each folder matches exactly one API domain and C# namespace, so every team member can work in one folder.
 
 ```text
 src/GameShelf.Server/
-├── Program.cs                         Opstartconfiguratie + registratie van repositories en services
-├── Shared/                            Gedeelde API-bouwstenen (GameShelf.Server.Shared)
-│   ├── ApiError.cs                    Standaard foutvorm { "message": "..." }
-│   ├── ServiceResult.cs               Gedeeld resultaat (Ok/Created/NoContent/BadRequest/NotFound/Conflict)
+├── Program.cs                         Startup configuration + registration of repositories and services
+├── Shared/                            Shared API building blocks (GameShelf.Server.Shared)
+│   ├── ApiError.cs                    Standard error format { "message": "..." }
+│   ├── ServiceResult.cs               Shared result (Ok/Created/NoContent/BadRequest/NotFound/Conflict)
 │   └── CurrentUserExtensions.cs       User.GetMemberId()
-├── Data/                              GameShelfDbContext + EF Core migraties
-├── Models/                            EF Core entiteiten (gedeeld)
-├── Repositories/                      Alle databasequery's: 1 repository per model, plus SeedRepository voor het opstarten
-└── Features/                          1 map per API-domein (GameShelf.Server.Features.<Domein>)
+├── Data/                              GameShelfDbContext + EF Core migrations
+├── Models/                            EF Core entities (shared)
+├── Repositories/                      All database queries: 1 repository per model, plus SeedRepository for startup
+└── Features/                          1 folder per API domain (GameShelf.Server.Features.<Domain>)
     ├── Auth/                          #41  /api/auth        AuthSetup.cs, AuthDtos.cs, AuthService.cs, AuthController.cs
     ├── Catalogue/                     #43  /api/games       CatalogueDtos.cs, CatalogueService.cs, CatalogueController.cs
     ├── Collection/                    #44  /api/collection  CollectionDtos.cs, CollectionService.cs, CollectionController.cs
@@ -25,42 +25,44 @@ src/GameShelf.Server/
     └── Trading/                       #51  /api/offers
 ```
 
-## Lagen
+## Layers
 
 ```text
 Controller -> Service -> Repository -> GameShelfDbContext
 ```
 
-- **Controller:** HTTP, zoals de route, het ingelogde lid en de statuscode.
-- **Service:** de regels uit de casus en de foutmeldingen. Gebruikt nooit `GameShelfDbContext`, alleen repositories (en bij Auth de `UserManager` van Identity).
-- **Repository:** query's en opslaan, zonder regels uit de casus.
+- **Controller:** HTTP, such as the route, the logged-in member and the status code.
+- **Service:** the rules from the case and the error messages. Never uses `GameShelfDbContext`, only repositories (and, for Auth, the `UserManager` from Identity).
+- **Repository:** queries and saving, without rules from the case.
 
-`GameShelfDbContext` komt buiten `Data/` en `Repositories/` alleen voor bij de registratie (`Program.cs` en `AuthSetup.cs`).
+Outside `Data/` and `Repositories/`, `GameShelfDbContext` only appears where it is registered (`Program.cs` and `AuthSetup.cs`).
 
-## Statuscodes
+## Status codes
 
-Gebruik deze codes, altijd met een `ApiError` als body:
+Use these codes, always with an `ApiError` as the body:
 
-| Code  | Wanneer                                                                                                                                                                                    |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `400` | De invoer is ongeldig (validatie), los van wat er in de database staat                                                                                                                     |
-| `401` | Niet ingelogd                                                                                                                                                                              |
-| `403` | Ingelogd, maar dit is niet jouw doos, bod, item enz.                                                                                                                                       |
-| `404` | Bestaat niet (of staat niet meer op de lijst)                                                                                                                                              |
-| `409` | De invoer klopt, maar de huidige toestand staat het niet toe: al beslist, al vervuld, verlopen, uitgeleend of al bestaand. Ook een gelijktijdige wijziging (`RowVersion`) wordt een `409`. |
+| Code  | When                                                                                                                                                                                      |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400` | The input is invalid (validation), regardless of what is in the database                                                                                                                  |
+| `401` | Not logged in                                                                                                                                                                             |
+| `403` | Logged in, but this is not your box, offer, item, etc.                                                                                                                                    |
+| `404` | Does not exist (or is no longer on the list)                                                                                                                                              |
+| `409` | The input is fine, but the current state does not allow it: already decided, already fulfilled, expired, on loan or already existing. A concurrent change (`RowVersion`) is also a `409`. |
 
-## Naamgeving en recept voor een nieuwe feature
+## Naming and recipe for a new feature
 
-Begin met de repository. Gebruik daarna in `Features/<Domein>/` altijd de **mapnaam als prefix** voor elk bestand:
+Start with the repository. Then, in `Features/<Domain>/`, always use the **folder name as a prefix** for every file:
 
-1. **`Repositories/<Model>Repository.cs`** — `public interface I<Model>Repository` bovenaan en direct daaronder `public sealed class <Model>Repository(GameShelfDbContext db) : I<Model>Repository`. Bestaat er al een repository voor het model, voeg je methode dan daar toe.
-   - `Get...` geeft gegevens om alleen te lezen (`AsNoTracking`).
-   - `Find...` geeft een entiteit die je kunt aanpassen; sla hem daarna op met `SaveChangesAsync`.
-   - `AddAsync` en `DeleteAsync` slaan zelf al op.
-   - Geef entiteiten terug, geen `IQueryable` en geen DTO's.
-2. **`<Domein>Dtos.cs`** — Request- en Response-DTO's (+ mapping-extensions). Geef nooit ruwe EF-entiteiten terug.
-3. **`<Domein>Service.cs`** — `public interface I<Domein>Service` bovenaan en direct daaronder `public sealed class <Domein>Service(I<Model>Repository <model>Repository) : I<Domein>Service`. Heb je meer modellen nodig, vraag dan meer repositories op. Gebruik `ServiceResult` / `ServiceResult<T>` voor fouten (`400`/`403`/`404`/`409`, zie *Statuscodes*).
-4. **`<Domein>Controller.cs`** — Dunne `[ApiController]` met `[Authorize]`: haal het ingelogde lid op met `User.GetMemberId()`, roep de service aan en retourneer `result.ToActionResult()`.
-5. **Optioneel `<Domein>Setup.cs`** — Alleen als de feature eigen startup-configuratie nodig heeft (zoals JWT/Identity in `AuthSetup.cs`), zodat `Program.cs` kort blijft.
-6. **Registreer in `Program.cs`** de repository en de service, elk met één regel: `builder.Services.AddScoped<I<Model>Repository, <Model>Repository>();` en `builder.Services.AddScoped<I<Domein>Service, <Domein>Service>();`
-7. **Tests** in `tests/GameShelf.Server.Tests/Features/<Domein>Tests.cs` (`dotnet test GameShelf.sln`).
+1. **`Repositories/<Model>Repository.cs`** — `public interface I<Model>Repository` at the top and, directly below it, `public sealed class <Model>Repository(GameShelfDbContext db) : I<Model>Repository`. If the model already has a repository, add your method there.
+   - `Get...` returns data that is only for reading (`AsNoTracking`).
+   - `Find...` returns an entity that you can change; save it afterwards with `SaveChangesAsync`.
+   - `AddAsync` and `DeleteAsync` already save the change themselves.
+   - Return entities, not `IQueryable` and not DTOs.
+2. **`<Domain>Dtos.cs`** — Request and response DTOs (+ mapping extensions). Never return raw EF entities.
+3. **`<Domain>Service.cs`** — `public interface I<Domain>Service` at the top and, directly below it, `public sealed class <Domain>Service(I<Model>Repository <model>Repository) : I<Domain>Service`. If you need more models, inject more repositories. Use `ServiceResult` / `ServiceResult<T>` for errors (`400`/`403`/`404`/`409`, see *Status codes*).
+4. **`<Domain>Controller.cs`** — Thin `[ApiController]` with `[Authorize]`: get the logged-in member with `User.GetMemberId()`, call the service and return `result.ToActionResult()`.
+5. **Optional `<Domain>Setup.cs`** — Only when the feature needs its own startup configuration (such as JWT/Identity in `AuthSetup.cs`), so that `Program.cs` stays short.
+6. **Register in `Program.cs`** the repository and the service, one line each: `builder.Services.AddScoped<I<Model>Repository, <Model>Repository>();` and `builder.Services.AddScoped<I<Domain>Service, <Domain>Service>();`
+7. **Tests** in `tests/GameShelf.Server.Tests/Features/<Domain>Tests.cs` (`dotnet test GameShelf.sln`).
+
+Write comments in English. Texts that the user sees, such as error messages, stay in Dutch.

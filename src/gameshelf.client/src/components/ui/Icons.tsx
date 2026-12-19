@@ -1,13 +1,13 @@
 import type { ReactNode, SVGProps } from 'react'
 
 export interface IconProps extends SVGProps<SVGSVGElement> {
-  // Grootte in pixels of als CSS-maat; standaard even groot als de tekst eromheen
+  // Size in pixels or as a CSS size; by default the same size as the surrounding text
   size?: number | string
 }
 
-// Lijntekening in een vlak van 24×24 in de kleur van de tekst (currentColor).
-// Paden gebaseerd op Feather Icons (MIT-licentie, https://feathericons.com).
-// Standaard verborgen voor schermlezers: zet de uitleg in de tekst of een aria-label.
+// Line drawing in a 24×24 area in the colour of the text (currentColor).
+// Paths based on Feather Icons (MIT licence, https://feathericons.com).
+// Hidden from screen readers by default: put the explanation in the text or an aria-label.
 function Icon({
   size = '1em',
   className,
@@ -149,7 +149,7 @@ export function StarIcon(props: IconProps) {
   )
 }
 
-// Gevulde ster, bijv. voor een beoordeling
+// Filled star, e.g. for a rating
 export function StarFillIcon(props: IconProps) {
   return <StarIcon fill="currentColor" {...props} />
 }

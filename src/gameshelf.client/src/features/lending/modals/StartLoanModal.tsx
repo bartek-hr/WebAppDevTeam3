@@ -44,7 +44,7 @@ export default function StartLoanModal({
       await startLoan.mutateAsync({ requestId: request.id, ...values })
       onClose()
     } catch {
-      // De fout staat in de mutation en wordt hieronder getoond
+      // The error is in the mutation and is shown below
     }
   }
 

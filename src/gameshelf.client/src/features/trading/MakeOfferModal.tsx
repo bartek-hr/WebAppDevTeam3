@@ -17,7 +17,7 @@ interface MakeOfferModalProps {
   onClose: () => void
 }
 
-// Waarom je op dit item geen bod kunt doen, of null als het wel kan
+// Why you cannot make an offer on this item, or null if you can
 function getBlockReason(wishlistItem: WishlistItem, memberId?: string) {
   if (wishlistItem.ownerId === memberId) return 'Dit is je eigen verlanglijst-item.'
   if (wishlistItem.isFulfilled) return 'Dit item is al vervuld en neemt geen biedingen meer aan.'
@@ -41,7 +41,7 @@ export default function MakeOfferModal({ wishlistItem, onClose }: MakeOfferModal
       await createOffer.mutateAsync({ wishlistItemId: wishlistItem.id, askedGameId })
       onClose()
     } catch {
-      // De fout staat in createOffer.error en wordt hieronder getoond
+      // The error is in createOffer.error and is shown below
     }
   }
 

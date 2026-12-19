@@ -48,7 +48,7 @@ export default function EditCollectionModal({
             })
             onClose()
           } catch {
-            /* Fout hieronder */
+            /* Error shown below */
           }
         })}
       >

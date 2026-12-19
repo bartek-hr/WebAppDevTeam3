@@ -22,7 +22,7 @@ describe('gameSchema', () => {
   })
 
   test('een leeg getalveld geeft een nette melding', () => {
-    // react-hook-form geeft NaN door voor een leeg veld met valueAsNumber
+    // react-hook-form passes NaN for an empty field with valueAsNumber
     const result = gameSchema.safeParse({ ...validGame, playingTimeMinutes: NaN })
     expect(result.error?.issues[0].message).toBe('Vul de speelduur in')
   })

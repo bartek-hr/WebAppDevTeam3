@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-rout
 import { TOKEN_KEY } from '@/api/client'
 import AuthProvider from '@/features/auth/AuthProvider'
 
-// Rendert routes met dezelfde providers als de app: React Query, auth en de router
+// Renders routes with the same providers as the app: React Query, auth and the router
 export function renderRoutes(routes: RouteObject[], initialPath = '/') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(routes, { initialEntries: [initialPath] })
@@ -18,7 +18,7 @@ export function renderRoutes(routes: RouteObject[], initialPath = '/') {
   return { ...result, router }
 }
 
-// Start de test als ingelogd mocklid (zie features/auth/mocks.ts voor de id's)
+// Starts the test as a logged-in mock member (see features/auth/mocks.ts for the ids)
 export function loginAs(memberId: string) {
   localStorage.setItem(TOKEN_KEY, `mock-token-${memberId}`)
 }

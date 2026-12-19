@@ -9,9 +9,9 @@ interface GamePickerProps {
   value?: number | null
   onChange: (gameId: number | null) => void
   onBlur?: () => void
-  // Games die niet gekozen mogen worden, bijv. games die al in je collectie staan
+  // Games that may not be chosen, e.g. games that are already in your collection
   excludeIds?: number[]
-  // Foutmelding uit het formulier (maakt het veld ook rood)
+  // Error message from the form (also makes the field red)
   error?: string
   disabled?: boolean
   id?: string
@@ -21,10 +21,10 @@ interface GamePickerProps {
 const MAX_RESULTS = 8
 
 /**
- * Kies een game uit de catalogus. Zoekt op titel en uitgever, en toont per game de editie
- * (uitgever en jaar), zodat je de NL- en EN-doos van dezelfde titel uit elkaar houdt.
+ * Choose a game from the catalogue. Searches title and publisher, and shows the edition of each
+ * game (publisher and year), so you can tell the Dutch and English box of one title apart.
  *
- * Gebruik in een react-hook-form-formulier (veld `gameId: number`):
+ * Use in a react-hook-form form (field `gameId: number`):
  *
  *   <Controller
  *     name="gameId"
@@ -53,7 +53,7 @@ export default function GamePicker({
   const [query, setQuery] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
-  // Na "Wijzigen" de focus meteen in het zoekveld zetten
+  // After "Wijzigen", move the focus straight to the search field
   const [focusSearch, setFocusSearch] = useState(false)
   const generatedId = useId()
   const inputId = id ?? generatedId
@@ -138,7 +138,7 @@ export default function GamePicker({
       event.preventDefault()
       setActiveIndex((index) => Math.max(index - 1, 0))
     } else if (event.key === 'Enter' && isOpen && activeGame) {
-      // Enter kiest een game en verstuurt niet het formulier
+      // Enter chooses a game and does not submit the form
       event.preventDefault()
       select(activeGame)
     } else if (event.key === 'Escape') {
@@ -147,8 +147,8 @@ export default function GamePicker({
   }
 
   return (
-    // Eigen key: na "Wijzigen" komt er een nieuw zoekveld (React hergebruikt anders de <div>
-    // en <input> van de gekozen game), zodat autoFocus werkt
+    // Own key: after "Wijzigen" a new search field appears (otherwise React reuses the <div>
+    // and <input> of the chosen game), so that autoFocus works
     <div key="search" className="game-picker">
       <input
         id={inputId}
@@ -179,9 +179,9 @@ export default function GamePicker({
         onKeyDown={handleKeyDown}
       />
       {isOpen && (
-        // Lijst en opties zijn geen tabstop: de focus blijft in het zoekveld (kiezen gaat met
-        // de pijltjes). Anders springt Tab naar de lijst, die dan meteen verdwijnt, en raak je
-        // de focus kwijt.
+        // List and options are no tab stop: the focus stays in the search field (you choose with
+        // the arrow keys). Otherwise Tab jumps to the list, which then disappears at once, and you
+        // lose the focus.
         <div id={listId} role="listbox" className="game-picker__list" tabIndex={-1}>
           {results.length === 0 ? (
             <div className="game-picker__empty">Geen games gevonden</div>
@@ -195,7 +195,7 @@ export default function GamePicker({
                 className="game-picker__option"
                 aria-selected={game === activeGame}
                 tabIndex={-1}
-                // Voorkomt dat het zoekveld de focus (en de lijst) verliest vóór de klik
+                // Keeps the search field from losing the focus (and the list) before the click
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => select(game)}
               >

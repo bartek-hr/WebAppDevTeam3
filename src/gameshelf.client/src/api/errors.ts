@@ -6,8 +6,8 @@ interface ErrorBody {
   title?: string
 }
 
-// Haalt een leesbare foutmelding uit een API-fout. De mocks sturen { message }, de backend
-// straks mogelijk ProblemDetails ({ title, detail }).
+// Gets a readable message from an API error. The mocks send { message }, the backend
+// may send ProblemDetails ({ title, detail }).
 export function getErrorMessage(
   error: unknown,
   fallback = 'Er ging iets mis. Probeer het opnieuw.',
@@ -24,7 +24,7 @@ export function isNotFound(error: unknown) {
   return isAxiosError(error) && error.response?.status === 404
 }
 
-// 4xx: het verzoek zelf klopt niet, dus opnieuw proberen heeft geen zin
+// 4xx: the request itself is wrong, so there is no point in retrying
 export function isClientError(error: unknown) {
   const status = isAxiosError(error) ? error.response?.status : undefined
   return status !== undefined && status >= 400 && status < 500

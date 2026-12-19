@@ -55,25 +55,25 @@ test('toont wensen van meerdere leden met notities, vervulde status en bod-knopp
   expect(screen.getAllByText('Prioriteit 1')).toHaveLength(4)
   expect(screen.getAllByText('Vervuld')).toHaveLength(2)
 
-  // Eigen open item (m1): geen knop "Bod doen"
+  // Own open item (m1): no "Bod doen" button
   const ownOpenCard = getCardByTitle('Gloomhaven', 'sanne')
   expect(within(ownOpenCard).queryByRole('button', { name: 'Bod doen' })).not.toBeInTheDocument()
 
-  // Eigen vervuld item (m1): vervuld-badge en geen knop "Bod doen"
+  // Own fulfilled item (m1): "Vervuld" badge and no "Bod doen" button
   const ownFulfilledCard = getCardByTitle('Azul', 'sanne')
   expect(within(ownFulfilledCard).getByText('Vervuld')).toBeInTheDocument()
   expect(
     within(ownFulfilledCard).queryByRole('button', { name: 'Bod doen' }),
   ).not.toBeInTheDocument()
 
-  // Vervuld item van ander lid (m2): vervuld-badge en geen knop "Bod doen"
+  // Fulfilled item of another member (m2): "Vervuld" badge and no "Bod doen" button
   const otherFulfilledCard = getCardByTitle('Codenames', 'daan')
   expect(within(otherFulfilledCard).getByText('Vervuld')).toBeInTheDocument()
   expect(
     within(otherFulfilledCard).queryByRole('button', { name: 'Bod doen' }),
   ).not.toBeInTheDocument()
 
-  // Alleen de 3 open wensen van andere leden tonen de knop "Bod doen"
+  // Only the 3 open wishes of other members show the "Bod doen" button
   expect(screen.getAllByRole('button', { name: 'Bod doen' })).toHaveLength(3)
 })
 
@@ -172,7 +172,7 @@ test('ververst vervulde status direct na invalidatie en blokkeert nieuwe bieding
   expect(within(noorCard).getByRole('button', { name: 'Bod doen' })).toBeInTheDocument()
   expect(within(noorCard).queryByText('Vervuld')).not.toBeInTheDocument()
 
-  // Open de modal terwijl het item nog open staat, en vervul het daarna
+  // Open the modal while the item is still open, and fulfil it after that
   await user.click(within(noorCard).getByRole('button', { name: 'Bod doen' }))
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
 
@@ -212,7 +212,7 @@ test('toont serverfout in de modal als een item intussen vervuld is', async () =
   await user.type(picker, 'azul')
   await user.click(within(dialog).getByRole('option', { name: /Azul/ }))
 
-  // Item raakt vervuld voordat het verzoek de server bereikt
+  // The item is fulfilled before the request reaches the server
   wishlistItems.find((entry) => entry.id === 5)!.isFulfilled = true
   await user.click(within(dialog).getByRole('button', { name: 'Bod doen' }))
 

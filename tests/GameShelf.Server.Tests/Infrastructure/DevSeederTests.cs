@@ -83,11 +83,11 @@ public class DevSeederTests
 
         await SeedAsync(scope.ServiceProvider);
 
-        // De doos bij de neef: sinds 2019 weg en nooit teruggebracht
+        // The box at the cousin's: gone since 2019 and never returned
         var lateLoan = await db.Loans.SingleAsync(l => l.ReturnedOn == null && l.ReturnDate < today);
         Assert.Equal(2019, lateLoan.ReturnDate.Year);
 
-        // 12 aanmeldingen op 5 plekken: de eerste vijf zijn bevestigd
+        // 12 signups for 5 spots: the first five are confirmed
         var session = await db.GameSessions.Include(s => s.Signups).SingleAsync();
         Assert.Equal(5, session.Capacity);
         Assert.Equal(12, session.Signups.Count);
@@ -96,7 +96,7 @@ public class DevSeederTests
         Assert.All(inOrder.Skip(5), s => Assert.False(s.IsConfirmed));
         Assert.True(session.StartsAt > DateTime.Now);
 
-        // Een open bod van meer dan 14 dagen oud is verlopen
+        // An open offer older than 14 days has expired
         Assert.Contains(await db.Offers.ToListAsync(),
             o => o.Status == OfferStatus.Open && o.CreatedOn < today.AddDays(-14));
     }

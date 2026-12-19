@@ -8,7 +8,7 @@ interface BoxCardActionsProps {
   box: Box
 }
 
-// Knoppen voor de eigenaar van een doos; zolang de doos is uitgeleend kan er niets
+// Buttons for the owner of a box; nothing is possible while the box is on loan
 export default function BoxCardActions({ box }: BoxCardActionsProps) {
   const [isEditing, setIsEditing] = useState(false)
   const [isRemoving, setIsRemoving] = useState(false)

@@ -21,8 +21,8 @@ const game = (
   playingTimeMinutes,
 })
 
-// Eigenaar: Floris. Nep-data voor de catalogus, andere features mogen deze games (en id's) hergebruiken.
-// Catan en Codenames staan er twee keer in: de Nederlandse en de Engelse doos zijn aparte games.
+// Owner: Floris. Mock data for the catalogue, other features may reuse these games (and ids).
+// Catan and Codenames are in here twice: the Dutch and the English box are separate games.
 export const games: Game[] = [
   game('Catan', '999 Games', 1995, 'Strategie', 3, 4, 75),
   game('Gloomhaven', 'Cephalofair Games', 2017, 'Campagne', 1, 4, 120),

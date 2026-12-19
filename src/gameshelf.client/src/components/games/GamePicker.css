@@ -1,13 +1,13 @@
 /*
- * Zoekveld met een lijst van games eronder.
- * De opties zijn <button>s; we zetten padding, rand, hoeken en kleuren hier zelf,
- * anders nemen ze de stijl over van losse knopstijlen elders (bijv. "main button").
+ * Search field with a list of games below it.
+ * The options are <button>s; we set the padding, border, corners and colours here,
+ * otherwise they pick up loose button styles from elsewhere (e.g. "main button").
  */
 .game-picker {
   position: relative;
 }
 
-/* Zweeft direct onder het zoekveld, boven de rest van het formulier of dialoogvenster */
+/* Floats directly below the search field, on top of the rest of the form or dialog */
 .game-picker__list {
   position: absolute;
   left: 0;
@@ -44,7 +44,7 @@
     background-color var(--transition);
 }
 
-/* Dunne lijn tussen de opties */
+/* Thin line between the options */
 .game-picker__option + .game-picker__option {
   border-top: 1px solid var(--color-border);
 }
@@ -54,14 +54,14 @@
   background-color: var(--color-surface-muted);
 }
 
-/* Gekozen met de pijltjestoetsen (of de eerste): blauw met witte tekst */
+/* Selected with the arrow keys (or the first one): blue with white text */
 .game-picker__option[aria-selected='true'],
 .game-picker__option[aria-selected='true']:hover {
   color: var(--color-text-inverse);
   background-color: var(--color-primary);
 }
 
-/* Titel en editie onder elkaar (spans, want een <button> mag geen <div> bevatten) */
+/* Title above edition (spans, because a <button> may not contain a <div>) */
 .game-picker__title {
   display: block;
   font-weight: 600;

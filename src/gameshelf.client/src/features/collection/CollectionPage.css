@@ -1,6 +1,6 @@
-/* Collectietabel: kolommen met een minimale breedte, knoppen en sterren */
+/* Collection table: columns with a minimum width, buttons and stars */
 
-/* Titel en editie niet te smal, ook als de tabel opzij scrollt */
+/* Title and edition not too narrow, even when the table scrolls sideways */
 .collection-page__game {
   min-width: 12rem;
 }
@@ -9,14 +9,14 @@
   min-width: 14rem;
 }
 
-/* Aantal keer gespeeld met de +1-knop ernaast */
+/* Number of plays with the +1 button next to it */
 .collection-page__plays {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-/* Bewerken en verwijderen naast elkaar, rechts uitgelijnd door .text-end op de cel */
+/* Edit and delete side by side, aligned to the right by .text-end on the cell */
 .collection-page__actions {
   display: inline-flex;
   gap: var(--space-1);

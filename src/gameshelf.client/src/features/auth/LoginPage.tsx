@@ -31,7 +31,7 @@ export default function LoginPage() {
 
   if (isLoading) return <PageSpinner />
   if (member) {
-    // Terug naar de pagina waar ProtectedRoute vandaan stuurde
+    // Back to the page that ProtectedRoute redirected from
     const from = (location.state as { from?: Location } | null)?.from
     return <Navigate to={from ? from.pathname + from.search : '/'} replace />
   }

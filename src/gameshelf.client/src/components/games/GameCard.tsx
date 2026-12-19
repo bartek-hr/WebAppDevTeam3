@@ -8,13 +8,13 @@ import './GameCard.css'
 
 interface GameCardProps {
   game: Game
-  // Maakt de hele kaart klikbaar, bijv. to={`/catalogue/${game.id}`}
+  // Makes the whole card clickable, e.g. to={`/catalogue/${game.id}`}
   to?: string
-  // Extra inhoud onderaan de kaart, bijv. knoppen of een status
+  // Extra content at the bottom of the card, e.g. buttons or a status
   children?: ReactNode
 }
 
-// Herbruikbare kaart voor een game (catalogus, planken, uitleenlijst, ...)
+// Reusable card for a game (catalogue, shelves, lending list, ...)
 export default function GameCard({ game, to, children }: GameCardProps) {
   return (
     <div className="card">
@@ -41,7 +41,7 @@ export default function GameCard({ game, to, children }: GameCardProps) {
             {formatPlayingTime(game.playingTimeMinutes)}
           </span>
         </div>
-        {/* Boven de link die de hele kaart bedekt, zodat knoppen klikbaar blijven */}
+        {/* Above the link that covers the whole card, so that buttons stay clickable */}
         {children && <div className="card__actions game-card__actions">{children}</div>}
       </div>
     </div>

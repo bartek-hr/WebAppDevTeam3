@@ -1,6 +1,6 @@
 import type { Shelf } from '../../types'
 
-// Losse opslag voorkomt een kringverwijzing tussen collectie- en plank-endpoints.
+// Separate storage prevents a circular import between the collection and shelf endpoints.
 export const shelves: Shelf[] = [
   {
     id: 1,

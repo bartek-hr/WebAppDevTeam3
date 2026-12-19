@@ -1,4 +1,4 @@
-/* Foto van de doos op een grijs vlak; de hoogte komt uit de prop (inline style) */
+/* Photo of the box on a grey background; the height comes from the prop (inline style) */
 .box-image {
   display: block;
   flex-shrink: 0;
@@ -6,12 +6,12 @@
   background-color: var(--color-surface-muted);
 }
 
-/* Hele doos zichtbaar, ook als de foto een andere verhouding heeft */
+/* Show the whole box, even if the photo has a different aspect ratio */
 img.box-image {
   object-fit: contain;
 }
 
-/* Geen foto: een lichtgrijs doos-icoon in het midden */
+/* No photo: a light grey box icon in the centre */
 .box-image--placeholder {
   display: flex;
   align-items: center;
@@ -23,7 +23,7 @@ img.box-image {
   opacity: 0.6;
 }
 
-/* Losse afbeelding met rand en ronde hoeken, bijv. op de detailpagina van een game */
+/* Standalone image with a border and rounded corners, e.g. on the detail page of a game */
 .box-image--framed {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);

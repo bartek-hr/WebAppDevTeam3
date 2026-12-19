@@ -9,7 +9,7 @@ import { useMemberShelves } from '../shelves/api'
 import ShelfCard from '../shelves/ShelfCard'
 import './MemberProfilePage.css'
 
-// Eigenaar: Joran (zie docs/TAAKVERDELING.md)
+// Owner: Joran (see docs/TAAKVERDELING.md)
 export default function MemberProfilePage() {
   const { id = '' } = useParams()
   const memberQuery = useMember(id)

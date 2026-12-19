@@ -19,7 +19,7 @@ interface ExtendLoanButtonProps {
   box?: Box
 }
 
-// Verlengen kan één keer en niet als je al te laat bent; anders staat de reden onder de knop
+// Extending is possible once and not when already late; otherwise the reason is below the button
 function ExtendLoanButton({ loan, box }: ExtendLoanButtonProps) {
   const [isExtending, setIsExtending] = useState(false)
   const blockReason = getExtendBlockReason(loan)
@@ -82,7 +82,7 @@ function LoanItem({ loan, box, isLender, otherName }: LoanItemProps) {
   )
 }
 
-// Lopende leningen eerst met te laat bovenaan, de teruggebrachte daarna
+// Active loans first with the late ones at the top, the returned ones after that
 const byUrgency = (a: Loan, b: Loan) =>
   Number(!!a.returnedOn) - Number(!!b.returnedOn) ||
   Number(b.isLate) - Number(a.isLate) ||

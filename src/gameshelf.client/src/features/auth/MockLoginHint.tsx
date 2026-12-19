@@ -3,7 +3,7 @@ import { useMembers } from './api'
 import { useAuth } from './useAuth'
 import './MockLoginHint.css'
 
-// Alleen in mockmodus: met één klik inloggen als een van de mockleden
+// Only in mock mode: log in as one of the mock members with one click
 export default function MockLoginHint() {
   const { login } = useAuth()
   const { data: members = [] } = useMembers()

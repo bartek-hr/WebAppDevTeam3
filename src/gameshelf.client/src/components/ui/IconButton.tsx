@@ -2,15 +2,15 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   icon: ReactNode
-  // Korte tekst in de tooltip
+  // Short text in the tooltip
   tooltip: string
-  // Voor schermlezers en tests, bijv. "Bewerk Catan". Standaard de tooltip.
+  // For screen readers and tests, e.g. "Bewerk Catan". Defaults to the tooltip.
   label?: string
-  // Kleur van de rand en het icoon (zie .btn--outline-* in styles/components.css)
+  // Colour of the border and the icon (see .btn--outline-* in styles/components.css)
   variant?: 'outline-primary' | 'outline-secondary' | 'outline-success' | 'outline-danger'
 }
 
-// Kleine knop met alleen een icoon; de uitleg staat in de tooltip (data-tooltip, puur CSS)
+// Small button with only an icon; the explanation is in the tooltip (data-tooltip, pure CSS)
 export default function IconButton({
   icon,
   tooltip,

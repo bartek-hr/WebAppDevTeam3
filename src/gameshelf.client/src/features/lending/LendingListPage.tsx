@@ -14,14 +14,14 @@ import BoxFormModal from './modals/BoxFormModal'
 import RequestBoxButton from './components/RequestBoxButton'
 import { BoxAvailabilityBadge } from './components/StatusBadges'
 
-// Eigenaar: Rayell (zie docs/TAAKVERDELING.md)
+// Owner: Rayell (see docs/TAAKVERDELING.md)
 export default function LendingListPage() {
   const { data: boxes, isLoading, isError, error } = useBoxes()
   const { data: members } = useMembers()
   const { data: loanRequests } = useLoanRequests()
   const { member } = useAuth()
   const [isOffering, setIsOffering] = useState(false)
-  // Filters staan in de URL, net als in de catalogus
+  // Filters are in the URL, like in the catalogue
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q') ?? ''
   const onlyAvailable = searchParams.get('available') === '1'

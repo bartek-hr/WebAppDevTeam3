@@ -28,7 +28,7 @@ export default function AddCollectionModal({
             await add.mutateAsync(gameId)
             onClose()
           } catch {
-            /* Fout hieronder */
+            /* Error shown below */
           }
         })}
       >

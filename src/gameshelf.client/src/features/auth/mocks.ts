@@ -1,7 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import type { Member } from '../../types'
 
-// Eigenaar: Floris. Mockleden, ook bedoeld voor de mocks van de andere features (gebruik de id's).
+// Owner: Floris. Mock members, also meant for the mocks of the other features (use the ids).
 export const members: Member[] = [
   { id: 'm1', userName: 'sanne', email: 'sanne@gameshelf.test', isCommittee: true },
   { id: 'm2', userName: 'daan', email: 'daan@gameshelf.test', isCommittee: false },
@@ -13,7 +13,7 @@ export const members: Member[] = [
 
 const tokenFor = (member: Member) => `mock-token-${member.id}`
 
-// Wie doet dit verzoek? Te gebruiken in de mocks van andere features, bijv.:
+// Who makes this request? For use in the mocks of other features, e.g.:
 //   const me = getCurrentMember(request)
 //   if (!me) return HttpResponse.json({ message: 'Niet ingelogd' }, { status: 401 })
 export function getCurrentMember(request: Request) {
@@ -35,7 +35,7 @@ interface RegisterBody {
 }
 
 export const authHandlers: HttpHandler[] = [
-  // In de mock is elk wachtwoord goed, alleen het lid moet bestaan
+  // In the mock every password is correct, only the member has to exist
   http.post('/api/auth/login', async ({ request }) => {
     const { userNameOrEmail } = (await request.json()) as LoginBody
     const member = members.find(

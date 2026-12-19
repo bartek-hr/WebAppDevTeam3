@@ -194,6 +194,6 @@ test('eigen dozen en uitgeleende dozen kunnen niet worden aangevraagd', async ()
   expect(within(ownBox).queryByRole('button', { name: 'Aanvragen' })).not.toBeInTheDocument()
   const onLoan = await findBoxCard('Gloomhaven')
   expect(within(onLoan).queryByRole('button', { name: 'Aanvragen' })).not.toBeInTheDocument()
-  // Alleen Codenames en Twilight Imperium zijn beschikbaar en van iemand anders
+  // Only Codenames and Twilight Imperium are available and belong to someone else
   expect(await screen.findAllByRole('button', { name: 'Aanvragen' })).toHaveLength(2)
 })

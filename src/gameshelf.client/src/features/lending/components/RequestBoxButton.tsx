@@ -6,11 +6,11 @@ import { useRequestBox } from '../api'
 
 interface RequestBoxButtonProps {
   box: Box
-  // Ik heb al een aanvraag in afwachting op deze doos
+  // I already have a pending request for this box
   isRequested: boolean
 }
 
-// Knop voor een beschikbare doos van iemand anders
+// Button for an available box of someone else
 export default function RequestBoxButton({ box, isRequested }: RequestBoxButtonProps) {
   const requestBox = useRequestBox()
 

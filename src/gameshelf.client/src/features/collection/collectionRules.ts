@@ -1,9 +1,9 @@
 import type { RecordStatus } from '../../types'
 
-// Clubregel uit de casus: maximaal drie campagnes tegelijk bezig
+// Club rule from the case: at most three campaigns in progress at the same time
 export const MAX_IN_PROGRESS = 3
 
-// Beoordeling in sterren, alleen bij status Played
+// Rating in stars, only for status Played
 export const MAX_RATING = 5
 
 export const STATUS_LABELS: Record<RecordStatus, string> = {
@@ -12,7 +12,7 @@ export const STATUS_LABELS: Record<RecordStatus, string> = {
   Played: 'Gespeeld',
 }
 
-// Kleur van de statusbadge: wordt badge--secondary, badge--warning of badge--success
+// Colour of the status badge: becomes badge--secondary, badge--warning or badge--success
 export const STATUS_VARIANTS: Record<RecordStatus, string> = {
   NotPlayed: 'secondary',
   InProgress: 'warning',

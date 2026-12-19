@@ -1,6 +1,6 @@
 /*
- * Mijn biedingen: compacte lijst per richting waarin elk bod een ruil is.
- * Blauw markeert wat jij krijgt, grijs wat jij weggeeft.
+ * My offers: compact list per direction in which every offer is a trade.
+ * Blue marks what you get, grey what you give away.
  */
 .my-offers {
   --offers-side-rule: 3px;
@@ -14,7 +14,7 @@
   margin-bottom: var(--space-3);
 }
 
-/* ---------- Secties ---------- */
+/* ---------- Sections ---------- */
 
 .my-offers__section + .my-offers__section {
   margin-top: var(--space-4);
@@ -37,7 +37,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Eén paneel per richting, biedingen gescheiden door een lijn */
+/* One panel per direction, offers separated by a line */
 .my-offers__ledger {
   margin: 0;
   padding: 0;
@@ -51,7 +51,7 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* ---------- Eén bod: één regel op laptop, twee regels op mobiel ---------- */
+/* ---------- One offer: one line on a laptop, two lines on mobile ---------- */
 
 .my-offers__offer {
   display: grid;
@@ -70,7 +70,7 @@
   margin: 0;
 }
 
-/* Tegenpartij en status */
+/* Other party and status */
 .my-offers__party {
   grid-area: party;
   display: flex;
@@ -89,11 +89,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Links die een snel detailvenster openen: geen onderstreping tot je erover gaat */
+/* Links that open a quick view dialog: no underline until you hover over them */
 .my-offers__offer .btn--link {
   font-weight: 600;
   text-align: start;
-  /* Lichte onderstreping, zodat je ook op een touchscreen ziet dat je erop kunt tikken */
+  /* Light underline, so you can also see on a touchscreen that you can tap it */
   text-decoration-color: var(--color-border-strong);
 }
 
@@ -102,7 +102,7 @@
   text-decoration-color: currentColor;
 }
 
-/* Het ruilblok: twee games met een ruilteken ertussen */
+/* The trade block: two games with a swap sign between them */
 .my-offers__exchange {
   grid-area: exchange;
   display: flex;
@@ -150,7 +150,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Alleen wat je krijgt is blauw; het lid en wat je weggeeft zijn gewone tekst */
+/* Only what you get is blue; the member and what you give away are normal text */
 .my-offers__offer .my-offers__member {
   --btn-color: var(--color-text);
 }
@@ -160,7 +160,7 @@
   font-weight: 500;
 }
 
-/* Geldigheid of verstuurdatum */
+/* Validity or sent date */
 .my-offers__terms {
   grid-area: terms;
   color: var(--color-text-muted);
@@ -185,7 +185,7 @@
   color: var(--color-warning-text);
 }
 
-/* Icoonknoppen rechts; de tooltip lijnt rechts uit zodat hij binnen het scherm blijft */
+/* Icon buttons on the right; the tooltip aligns right so that it stays on the screen */
 .my-offers__actions {
   grid-area: actions;
   display: flex;
@@ -210,7 +210,7 @@
   font-size: var(--font-size-sm);
 }
 
-/* ---------- Laptop: alles op één regel ---------- */
+/* ---------- Laptop: everything on one line ---------- */
 
 @media (min-width: 768px) {
   .my-offers__offer {

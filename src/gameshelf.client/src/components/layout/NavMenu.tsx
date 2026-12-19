@@ -1,22 +1,22 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 interface NavMenuProps {
-  // Tekst (of tekst met icoon) op de knop
+  // Text (or text with an icon) on the button
   label: ReactNode
-  // Lijst rechts uitlijnen, bijv. voor het gebruikersmenu aan de rechterkant
+  // Align the list to the right, e.g. for the user menu on the right-hand side
   alignEnd?: boolean
-  // Links en knoppen met className="nav-menu__item"
+  // Links and buttons with className="nav-menu__item"
   children: ReactNode
 }
 
-// Uitklapmenu in de navigatiebalk: een knop die een lijst met links toont of verbergt
+// Dropdown menu in the navigation bar: a button that shows or hides a list of links
 export default function NavMenu({ label, alignEnd = false, children }: NavMenuProps) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const listId = useId()
 
-  // Sluit bij een klik ergens anders op de pagina of met Escape
+  // Closes on a click elsewhere on the page or with Escape
   useEffect(() => {
     if (!open) return
     function handlePointerDown(event: PointerEvent) {
@@ -40,7 +40,7 @@ export default function NavMenu({ label, alignEnd = false, children }: NavMenuPr
     <div
       ref={menuRef}
       className={alignEnd ? 'nav-menu nav-menu--end' : 'nav-menu'}
-      // Met Tab het menu uit: dicht
+      // Leaving the menu with Tab closes it
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
           setOpen(false)
@@ -61,7 +61,7 @@ export default function NavMenu({ label, alignEnd = false, children }: NavMenuPr
         <div
           id={listId}
           className="nav-menu__list"
-          // Na het kiezen van een link of knop gaat het menu dicht
+          // The menu closes after choosing a link or button
           onClick={(event) => {
             if ((event.target as HTMLElement).closest('a, button')) setOpen(false)
           }}

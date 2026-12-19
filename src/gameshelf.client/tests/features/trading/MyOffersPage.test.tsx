@@ -37,17 +37,17 @@ test('toont eigen biedingen met richting, status, geldigheid en passende acties'
   expect(within(sent).getByText('Geannuleerd')).toBeInTheDocument()
   expect(within(sent).getAllByText('Je biedt aan')).toHaveLength(3)
   expect(within(received).getAllByText('Je ontvangt')).toHaveLength(3)
-  // Games en leden zijn knoppen die een snel detailvenster openen, geen directe links
+  // Games and members are buttons that open a quick view dialog, not direct links
   expect(within(sent).getAllByRole('button', { name: 'Wingspan' }).length).toBeGreaterThan(0)
   expect(within(sent).queryByRole('link', { name: 'Wingspan' })).not.toBeInTheDocument()
   expect(screen.getAllByRole('article')).toHaveLength(6)
 
-  // Geldig ontvangen open bod: accepteren en afwijzen beschikbaar
+  // Valid received open offer: accepting and rejecting are available
   const validReceived = await findOfferArticle('Ontvangen biedingen (3)', 'Bod van daan')
   expect(within(validReceived).getByRole('button', { name: 'Accepteren' })).toBeEnabled()
   expect(within(validReceived).getByRole('button', { name: 'Afwijzen' })).toBeEnabled()
 
-  // Verlopen ontvangen open bod: accepteren uitgeschakeld met uitleg, afwijzen wel mogelijk
+  // Expired received open offer: accepting is disabled with an explanation, rejecting is possible
   const expiredReceived = await findOfferArticle('Ontvangen biedingen (3)', 'Bod van noor')
   const disabledAccept = within(expiredReceived).getByRole('button', { name: 'Accepteren' })
   expect(disabledAccept).toBeDisabled()
@@ -56,13 +56,13 @@ test('toont eigen biedingen met richting, status, geldigheid en passende acties'
   )
   expect(within(expiredReceived).getByRole('button', { name: 'Afwijzen' })).toBeEnabled()
 
-  // Al geaccepteerd ontvangen bod: geen knoppen
+  // Received offer that was already accepted: no buttons
   const acceptedReceived = await findOfferArticle('Ontvangen biedingen (3)', 'Bod van thijs')
   expect(
     within(acceptedReceived).queryByRole('button', { name: /Accepteren|Afwijzen|Annuleren/ }),
   ).not.toBeInTheDocument()
 
-  // Verstuurd open bod: annuleren beschikbaar; gesloten verstuurde biedingen: geen knoppen
+  // Sent open offer: cancelling is available; closed sent offers: no buttons
   expect(within(sent).getAllByRole('button', { name: 'Annuleren' })).toHaveLength(1)
   expect(
     within(sent).queryByRole('button', { name: /Accepteren|Afwijzen/ }),
@@ -101,13 +101,13 @@ test('accepteren vervult het verlanglijstitem en ververst offers- en wishlist-qu
   ).not.toBeInTheDocument()
   expect(within(validReceived).queryByRole('button', { name: 'Afwijzen' })).not.toBeInTheDocument()
 
-  // Doel-verlanglijstitem is vervuld in de gedeelde store én de queries zijn ververst
+  // The target wishlist item is fulfilled in the shared store and the queries are refreshed
   expect(wishlistItems.find((item) => item.id === 1)?.isFulfilled).toBe(true)
   await waitFor(() => {
     expect(screen.getByTestId('wishlist-item-1-status')).toHaveTextContent('vervuld')
   })
 
-  // Het open bod van een ander lid op hetzelfde item is afgewezen, zonder knoppen
+  // The open offer of another member on the same item is rejected, without buttons
   const otherOfferOnSameItem = await findOfferArticle('Ontvangen biedingen (3)', 'Bod van noor')
   await waitFor(() => {
     expect(within(otherOfferOnSameItem).getByText('Afgewezen')).toBeInTheDocument()
@@ -121,10 +121,10 @@ test('accepteren annuleert andere open biedingen van dezelfde bieder voor dezelf
   const user = userEvent.setup()
   const today = format(new Date(), 'yyyy-MM-dd')
 
-  // m1 biedt Wingspan al aan m2 (bod 4, item 3). Voeg drie extra open biedingen toe:
-  // 1) m1 biedt Wingspan ook aan m4 (item 6) -> moet automatisch geannuleerd worden
-  // 2) m1 biedt Catan aan m3 (item 5) -> andere game, moet open blijven
-  // 3) m3 biedt Wingspan aan m4 (item 6) -> andere bieder, moet open blijven
+  // m1 already offers Wingspan to m2 (offer 4, item 3). Add three extra open offers:
+  // 1) m1 also offers Wingspan to m4 (item 6) -> must be cancelled automatically
+  // 2) m1 offers Catan to m3 (item 5) -> another game, must stay open
+  // 3) m3 offers Wingspan to m4 (item 6) -> another bidder, must stay open
   offers.push(
     {
       id: 101,
@@ -152,7 +152,7 @@ test('accepteren annuleert andere open biedingen van dezelfde bieder voor dezelf
     },
   )
 
-  // m2 is eigenaar van item 3 (Wingspan) en accepteert het open bod van m1 (id 4)
+  // m2 owns item 3 (Wingspan) and accepts the open offer from m1 (id 4)
   loginAs('m2')
   renderPage()
 
@@ -282,7 +282,7 @@ test('een game opent een snel detailvenster met een link naar de catalogus', asy
 
   await user.click(within(dialog).getByRole('button', { name: 'Sluiten' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  // Na het sluiten staat de focus weer op de knop die het venster opende
+  // After closing, the focus is back on the button that opened the dialog
   expect(trigger).toHaveFocus()
 })
 
@@ -298,7 +298,7 @@ test('een lid opent een snel detailvenster met openbare planken en een link naar
     'href',
     '/members/m2',
   )
-  // Alleen openbare planken; de privéplank van daan staat er niet tussen
+  // Only public shelves; daan's private shelf is not among them
   expect(await within(dialog).findByRole('link', { name: 'Campagnes' })).toHaveAttribute(
     'href',
     '/shelves/3',

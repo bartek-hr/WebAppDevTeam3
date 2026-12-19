@@ -7,7 +7,7 @@ import { shelvesHandlers } from '../features/shelves/mocks'
 import { tradingHandlers } from '../features/trading/mocks'
 import { wishlistHandlers } from '../features/wishlist/mocks'
 
-// Iedere feature beheert zijn eigen nep-endpoints in features/<feature>/mocks.ts
+// Every feature manages its own mock endpoints in features/<feature>/mocks.ts
 export const handlers = [
   ...authHandlers,
   ...catalogueHandlers,

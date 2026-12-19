@@ -1,6 +1,6 @@
-/* Paginalayout: container, paginakop, rasters en formulierrijen */
+/* Page layout: container, page header, grids and form rows */
 
-/* Inhoud gecentreerd met een maximale breedte */
+/* Content centred with a maximum width */
 .container {
   width: 100%;
   max-width: var(--container-width);
@@ -8,18 +8,18 @@
   padding-inline: var(--space-3);
 }
 
-/* Ruimte onder de inhoud van elke pagina */
+/* Space below the content of every page */
 .page-content {
   padding-bottom: var(--space-5);
 }
 
-/* Smalle pagina, bijv. een formulier */
+/* Narrow page, e.g. a form */
 .page-narrow {
   max-width: 47.5rem;
   margin-inline: auto;
 }
 
-/* Paginatitel met knoppen ernaast; op smalle schermen komen de knoppen eronder */
+/* Page title with buttons next to it; on narrow screens the buttons go below it */
 .page-header {
   display: flex;
   flex-wrap: wrap;
@@ -33,7 +33,7 @@
   margin: 0;
 }
 
-/* Elementen naast elkaar met ruimte ertussen, lopen door op een nieuwe regel */
+/* Elements side by side with space between them, wrapping to a new line */
 .cluster {
   display: flex;
   flex-wrap: wrap;
@@ -45,7 +45,7 @@
   gap: var(--space-1);
 }
 
-/* Raster van kaarten: 1 kolom op telefoons, tot 4 kolommen op brede schermen */
+/* Grid of cards: 1 column on phones, up to 4 columns on wide screens */
 .card-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -70,7 +70,7 @@
   }
 }
 
-/* Bredere kaarten (bijv. planken): 1, 2 of 3 kolommen */
+/* Wider cards (e.g. shelves): 1, 2 or 3 columns */
 @media (min-width: 576px) {
   .card-grid--wide {
     grid-template-columns: minmax(0, 1fr);
@@ -90,8 +90,8 @@
 }
 
 /*
- * Zoek- en filterbalk boven een lijst. Telefoon: alles onder elkaar. Vanaf 576px: zoekveld
- * bovenaan, filters naast elkaar eronder. Vanaf 768px: één rij, zoekveld twee keer zo breed.
+ * Search and filter bar above a list. Phone: everything stacked. From 576px: search field
+ * at the top, filters side by side below it. From 768px: one row, search field twice as wide.
  */
 .filter-bar {
   display: flex;
@@ -121,7 +121,7 @@
   }
 }
 
-/* Velden naast elkaar in een formulier: breed + smal (2 : 1) vanaf 576px */
+/* Fields side by side in a form: wide + narrow (2 : 1) from 576px */
 .field-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -134,12 +134,12 @@
   }
 }
 
-/* Twee even brede velden, ook op telefoons (staat na de media query, dus wint) */
+/* Two equally wide fields, also on phones (comes after the media query, so it wins) */
 .field-row--equal {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* Detailpagina: afbeelding links (1/3), gegevens rechts (2/3) */
+/* Detail page: image on the left (1/3), details on the right (2/3) */
 .detail-layout {
   display: grid;
   gap: var(--space-4);
@@ -152,7 +152,7 @@
   }
 }
 
-/* Lijst met kenmerken (<dl>): naam en waarde naast elkaar vanaf 576px */
+/* List of properties (<dl>): name and value side by side from 576px */
 .details-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

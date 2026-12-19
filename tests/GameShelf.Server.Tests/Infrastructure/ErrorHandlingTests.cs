@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Tests.Infrastructure;
 
-// Alleen voor deze tests: een controller die de foutpaden raakt
+// Only for these tests: a controller that hits the error paths
 [ApiController]
 [AllowAnonymous]
 [Route("api/test-errors")]
@@ -30,7 +30,7 @@ public class TestErrorsController : ControllerBase
     public IActionResult Validate(Input input) => Ok(input);
 }
 
-// AuthTestFactory gebruikt een in-memory database, zodat het opstarten de echte LocalDB niet vult
+// AuthTestFactory uses an in-memory database, so starting up does not fill the real LocalDB
 public class ErrorHandlingTests(AuthTestFactory factory) : IClassFixture<AuthTestFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();

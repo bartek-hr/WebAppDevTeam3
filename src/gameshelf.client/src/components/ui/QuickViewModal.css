@@ -1,4 +1,4 @@
-/* Snelle detailvensters voor een game of een lid (GameQuickViewModal, MemberQuickViewModal) */
+/* Quick view dialogs for a game or a member (GameQuickViewModal, MemberQuickViewModal) */
 
 .quick-view {
   display: flex;

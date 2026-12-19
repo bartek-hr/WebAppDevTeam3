@@ -20,7 +20,7 @@ interface IncomingRequestProps {
   canStartLoan: boolean
 }
 
-// Een aanvraag op mijn doos; zolang hij in afwachting is kan ik hem goedkeuren of afwijzen
+// A request for my box; while it is pending I can approve or reject it
 function IncomingRequest({ box, request, userName, canStartLoan }: IncomingRequestProps) {
   const approve = useApproveRequest()
   const reject = useRejectRequest()
@@ -166,7 +166,7 @@ export default function MyBoxesTab() {
     )
   }
 
-  // Per doos de oudste aanvraag eerst, in volgorde van binnenkomst
+  // The oldest request first for each box, in order of arrival
   const requestsFor = (boxId: number) =>
     (loanRequests.data ?? [])
       .filter((r) => r.boxId === boxId)

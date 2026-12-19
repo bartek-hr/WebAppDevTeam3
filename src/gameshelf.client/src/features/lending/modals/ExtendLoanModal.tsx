@@ -36,7 +36,7 @@ export default function ExtendLoanModal({ loan, box, onClose }: ExtendLoanModalP
       await extendLoan.mutateAsync({ id: loan.id, ...values })
       onClose()
     } catch {
-      // De fout staat in de mutation en wordt hieronder getoond
+      // The error is in the mutation and is shown below
     }
   }
 

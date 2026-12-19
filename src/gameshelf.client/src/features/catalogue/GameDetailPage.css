@@ -1,6 +1,6 @@
-/* Detailpagina van een game in de catalogus */
+/* Detail page of a game in the catalogue */
 
-/* Link terug naar de catalogus onder de foutmelding */
+/* Link back to the catalogue below the error message */
 .game-detail-page__back {
   margin-top: var(--space-2);
 }
@@ -9,14 +9,14 @@
   margin-bottom: var(--space-1);
 }
 
-/* Editie (uitgever en jaar) iets groter en lichter onder de titel */
+/* Edition (publisher and year) slightly larger and lighter below the title */
 .game-detail-page__edition {
   font-size: var(--font-size-lg);
   font-weight: 300;
   color: var(--color-text-muted);
 }
 
-/* Kleine kop boven de lijst met andere edities */
+/* Small heading above the list of other editions */
 .game-detail-page__subheading {
   font-size: 1rem;
 }

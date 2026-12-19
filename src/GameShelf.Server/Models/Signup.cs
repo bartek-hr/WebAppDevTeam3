@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameShelf.Server.Models;
 
-// Bevestigde plek of wachtlijst; CreatedAt bepaalt de volgorde op de wachtlijst
+// Confirmed spot or waiting list; CreatedAt determines the order on the waiting list
 [Index(nameof(SessionId), nameof(MemberId), IsUnique = true)]
 public class Signup : IEntity
 {

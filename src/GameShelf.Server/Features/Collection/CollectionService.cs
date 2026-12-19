@@ -114,7 +114,7 @@ public sealed class CollectionService(
                 "Gebruik maximaal 2000 tekens.");
         }
 
-        // Eerste keer spelen zet de status automatisch op Played (casus)
+        // Playing for the first time sets the status to Played automatically (case)
         var effectiveStatus = record.Plays == 0 && request.Plays > 0
             ? RecordStatus.Played
             : request.Status;
@@ -125,7 +125,7 @@ public sealed class CollectionService(
                 "Eerst spelen, dan beoordelen.");
         }
 
-        // Clubregel uit de casus: maximaal 3 campagnes tegelijk bezig
+        // Club rule from the case: at most 3 campaigns in progress at the same time
         if (effectiveStatus == RecordStatus.InProgress)
         {
             var otherInProgressCount = await recordRepository.CountOtherInProgressAsync(

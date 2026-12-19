@@ -6,14 +6,14 @@ using Microsoft.AspNetCore.Identity;
 
 namespace GameShelf.Server.Data;
 
-// Vult de database in Development eenmalig met test- en demodata. Bestaat er al een demolid, dan
-// gebeurt er niets: aangepaste en verwijderde gegevens blijven zoals ze zijn.
+// Fills the database once with test and demo data in Development. If a demo member already exists,
+// nothing happens: changed and deleted data stays as it is.
 public static class DevSeeder
 {
-    // Alle demoleden loggen hiermee in. Alleen voor lokale ontwikkeling en de demo.
+    // All demo members log in with this. Only for local development and the demo.
     public const string DemoPassword = "Spelavond2026!";
 
-    // Gebruikersnaam en of het lid in het bestuur zit; e-mail is <naam>@gameshelf.test
+    // User name and whether the member is on the committee; the e-mail is <name>@gameshelf.test
     private static readonly (string UserName, bool IsCommittee)[] Members =
     [
         ("sanne", true), ("daan", false), ("noor", false), ("thijs", false), ("lotte", true),
@@ -21,7 +21,7 @@ public static class DevSeeder
         ("fleur", false), ("ruben", false), ("iris", false), ("bram", false),
     ];
 
-    // Catan en Codenames staan er twee keer in: de Nederlandse en de Engelse doos zijn aparte games
+    // Catan and Codenames appear twice: the Dutch and the English box are separate games
     private static readonly Game[] Games =
     [
         NewGame("Catan", "999 Games", 1995, "Strategie", 3, 4, 75),
@@ -45,8 +45,8 @@ public static class DevSeeder
         NewGame("Dominion", "Rio Grande Games", 2008, "Kaartspel", 2, 4, 30),
     ];
 
-    // Eigenaar, game (titel en uitgever), status, keer gespeeld, beoordeling en notitie.
-    // daan zit met drie campagnes op het maximum van de club, noor heeft er één.
+    // Owner, game (title and publisher), status, times played, rating and note.
+    // daan is at the club maximum with three campaigns, noor has one.
     private static readonly (string Owner, string Title, string Publisher, RecordStatus Status, int Plays, int? Rating, string? Note)[] Records =
     [
         ("sanne", "Catan", "999 Games", RecordStatus.Played, 23, 4, "Uitbreiding 5-6 spelers zit in de doos."),
@@ -68,7 +68,7 @@ public static class DevSeeder
         ("thijs", "Codenames", "Czech Games Edition", RecordStatus.NotPlayed, 0, null, null),
     ];
 
-    // Eigenaar, naam, beschrijving, openbaar of privé, en de titels uit de eigen collectie op de plank
+    // Owner, name, description, public or private, and the titles from their own collection on the shelf
     private static readonly (string Owner, string Name, string Description, bool IsPublic, string[] Titles)[] Shelves =
     [
         ("sanne", "Favorieten", "Games die altijd op tafel mogen.", true, ["Catan", "Wingspan", "Dixit"]),
@@ -79,18 +79,18 @@ public static class DevSeeder
         ("noor", "Voor twee", "Een rustige avond samen.", true, ["7 Wonders Duel", "Ticket to Ride: Europe"]),
     ];
 
-    // Bij het opstarten: een onbereikbare of nog niet gemigreerde database houdt de server niet tegen
+    // At startup: an unreachable or not yet migrated database does not stop the server
     public static async Task TrySeedAsync(IServiceProvider services, ILogger logger)
     {
         try
         {
             await using var scope = services.CreateAsyncScope();
             var seedRepository = scope.ServiceProvider.GetRequiredService<ISeedRepository>();
-            // Tests vervangen de database door een lege in-memory database; die blijft leeg
+            // The tests replace the database with an empty in-memory one; that one stays empty
             if (!seedRepository.IsRelational || !await seedRepository.CanConnectAsync())
                 return;
 
-            // Alles of niets: na een half gelukte poging zou de volgende start het seeden overslaan
+            // All or nothing: after a half-finished attempt the next start would skip seeding
             await seedRepository.InTransactionAsync(() => SeedAsync(
                 seedRepository,
                 scope.ServiceProvider.GetRequiredService<IGameRepository>(),
@@ -151,7 +151,7 @@ public static class DevSeeder
         return memberIds;
     }
 
-    // Een game is dezelfde doos bij dezelfde titel, uitgever en jaar (zoals de catalogus het bepaalt)
+    // A game is the same box when title, publisher and year match (as the catalogue defines it)
     private static async Task<Dictionary<(string Title, string Publisher), int>> SeedGamesAsync(
         ISeedRepository seedRepository,
         IGameRepository gameRepository)
@@ -196,7 +196,7 @@ public static class DevSeeder
             Records = shelf.Titles.Select(title => records[(shelf.Owner, title)]).ToList(),
         });
 
-    // Uitleenlijst met "de doos bij de neef": sinds 2019 uitgeleend en nooit teruggekomen
+    // Lending list with "the box at the cousin's": on loan since 2019 and never returned
     private static object[] NewLending(
         Dictionary<string, string> memberIds,
         Dictionary<(string Title, string Publisher), int> gameIds)
@@ -227,7 +227,7 @@ public static class DevSeeder
         [
             cousinBox,
             cousinRequest,
-            // Vaste datums: deze lening blijft altijd te laat
+            // Fixed dates: this loan is always late
             new Loan
             {
                 Box = cousinBox,
@@ -254,7 +254,7 @@ public static class DevSeeder
         ];
     }
 
-    // Een volle avond: 12 aanmeldingen op 5 plekken, dus 5 bevestigd en 7 op de wachtlijst
+    // A full night: 12 signups for 5 spots, so 5 confirmed and 7 on the waiting list
     private static GameSession NewFullSession(
         Dictionary<string, string> memberIds,
         Dictionary<(string Title, string Publisher), int> gameIds)
@@ -267,7 +267,7 @@ public static class DevSeeder
             StartsAt = DateTime.Today.AddDays(7).AddHours(19.5),
             Place = "Clubruimte",
             Capacity = 5,
-            // Op volgorde van aanmelden: de eerste vijf hebben een plek, de rest wacht
+            // In order of signing up: the first five get a spot, the rest wait
             Signups = Members
                 .Select(member => member.UserName)
                 .Where(userName => userName != "sanne")
@@ -283,7 +283,7 @@ public static class DevSeeder
         };
     }
 
-    // Verlanglijsten met op één wens een verlopen bod (ouder dan de geldigheidstermijn) en een geldig bod
+    // Wishlists with, on one wish, an expired offer (older than the validity period) and a valid one
     private static object[] NewTrading(
         Dictionary<string, string> memberIds,
         Dictionary<(string Title, string Publisher), int> gameIds)

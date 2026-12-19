@@ -2,10 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace GameShelf.Server.Models;
 
-// De namen zijn gelijk aan de waarden in src/types/index.ts en worden als tekst opgeslagen
+// The names equal the values in src/types/index.ts and are stored as text
 public enum OfferStatus { Open, Accepted, Rejected, Cancelled }
 
-// Of een bod nog geldig is wordt berekend uit CreatedOn, nooit opgeslagen
+// Whether an offer is still valid is computed from CreatedOn, never stored
 public class Offer : IEntity
 {
     public int Id { get; set; }

@@ -1,10 +1,10 @@
 namespace GameShelf.Server.Shared;
 
-// Elke fout van de API heeft deze vorm: { "message": "..." }. De frontend toont message aan het lid.
-// Gebruik in een controller bijv. NotFound(new ApiError("Deze game bestaat niet."))
+// Every API error has this shape: { "message": "..." }. The frontend shows message to the member.
+// In a controller use e.g. NotFound(new ApiError("Deze game bestaat niet."))
 public record ApiError(string Message)
 {
-    // Standaardtekst voor antwoorden zonder eigen melding (bijv. 401 van de authenticatie)
+    // Default text for responses without their own message (e.g. 401 from authentication)
     public static ApiError ForStatus(int statusCode) => new(statusCode switch
     {
         400 => "Ongeldig verzoek.",

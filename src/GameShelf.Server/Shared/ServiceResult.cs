@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GameShelf.Server.Shared;
 
-// Gedeeld resultaat voor services, zodat controllers fouten in één regel als ApiError teruggeven.
+// Shared result for services, so controllers return errors as ApiError in one line.
 public sealed record ServiceResult(int StatusCode, string? ErrorMessage = null)
 {
     public bool IsSuccess => StatusCode is >= 200 and < 300;

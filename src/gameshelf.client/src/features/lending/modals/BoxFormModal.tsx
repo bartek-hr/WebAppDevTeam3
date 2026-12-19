@@ -10,7 +10,7 @@ import { useCreateBox, useUpdateBox } from '../api'
 import { boxSchema, type NewBox } from '../lendingRules'
 
 interface BoxFormModalProps {
-  // Zonder doos bied je een nieuwe doos aan, met doos pas je alleen de staat aan
+  // Without a box you offer a new one, with a box you only change its condition
   box?: Box
   onClose: () => void
 }
@@ -38,7 +38,7 @@ export default function BoxFormModal({ box, onClose }: BoxFormModalProps) {
       else await createBox.mutateAsync(values)
       onClose()
     } catch {
-      // De fout staat in de mutation en wordt hieronder getoond
+      // The error is in the mutation and is shown below
     }
   }
 

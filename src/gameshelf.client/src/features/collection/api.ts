@@ -3,7 +3,7 @@ import { api } from '../../api/client'
 import type { CollectionRecord, Shelf } from '../../types'
 import type { RecordInput } from './recordSchema'
 
-// De collectie van het ingelogde lid
+// The collection of the logged-in member
 export function useMyCollection(enabled = true) {
   return useQuery({
     queryKey: ['collection'],

@@ -1,4 +1,4 @@
-/* Navigatiebalk bovenaan elke pagina (behalve inloggen en registreren) */
+/* Navigation bar at the top of every page (except login and registration) */
 
 .navbar {
   margin-bottom: var(--space-4);
@@ -26,7 +26,7 @@
   color: var(--color-nav-text-active);
 }
 
-/* Menuknop (drie streepjes), alleen op smalle schermen */
+/* Menu button (three lines), only on narrow screens */
 .navbar__toggle {
   display: inline-flex;
   align-items: center;
@@ -49,7 +49,7 @@
   box-shadow: 0 0 0 0.25rem rgb(255 255 255 / 0.25);
 }
 
-/* Smalle schermen: het menu staat onder de balk en is dicht tot je op de menuknop drukt */
+/* Narrow screens: the menu is below the bar and stays closed until you press the menu button */
 .navbar__nav {
   display: none;
   flex-basis: 100%;
@@ -68,7 +68,7 @@
   list-style: none;
 }
 
-/* Links en menuknoppen in de balk zien er hetzelfde uit */
+/* Links and menu buttons in the bar look the same */
 .navbar__link,
 .nav-menu__toggle {
   display: flex;
@@ -97,7 +97,7 @@
   box-shadow: 0 0 0 0.2rem rgb(255 255 255 / 0.35);
 }
 
-/* Pijltje naar beneden achter de knop van een uitklapmenu */
+/* Down arrow after the button of a dropdown menu */
 .nav-menu__toggle::after {
   content: '';
   margin-left: 0.125rem;
@@ -114,7 +114,7 @@
   position: relative;
 }
 
-/* De lijst met links van een uitklapmenu */
+/* The list of links of a dropdown menu */
 .nav-menu__list {
   padding: var(--space-1) 0 var(--space-1) var(--space-3);
 }
@@ -163,7 +163,7 @@
   padding-top: var(--space-2);
 }
 
-/* Brede schermen: alles op één regel, uitklapmenu's zweven als witte lijst onder de knop */
+/* Wide screens: everything on one line, dropdown menus float as a white list below the button */
 @media (min-width: 992px) {
   .navbar__toggle {
     display: none;

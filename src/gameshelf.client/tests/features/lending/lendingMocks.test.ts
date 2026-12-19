@@ -20,7 +20,7 @@ async function expectHttpError(request: Promise<unknown>, status: number) {
   }
 }
 
-// Doos 8 (van m4) heeft aanvraag 10 van m1: goedgekeurd, maar nog geen lening
+// Box 8 (of m4) has request 10 from m1: approved, but no loan yet
 const twilight = games.find((game) => game.id === 17)!
 
 describe('POST /api/requests/:id/reject', () => {
@@ -36,12 +36,12 @@ describe('POST /api/requests/:id/reject', () => {
       game: { title: twilight.title },
       isBoxRemoved: false,
     })
-    // Er wacht niets meer op overdracht, dus de doos kan van de lijst
+    // Nothing is waiting for handover anymore, so the box can leave the list
     await api.delete('/boxes/8')
   })
 
   test('weigert een goedgekeurde aanvraag die al een lening is', async () => {
-    // Aanvraag 5 op doos 3 (van m3) is lening 2 geworden
+    // Request 5 on box 3 (of m3) became loan 2
     loginAs('m3')
 
     const message = await expectHttpError(api.post('/requests/5/reject'), 409)
@@ -66,7 +66,7 @@ describe('DELETE /api/boxes/:id', () => {
     expect(listed.some((box) => box.id === 8)).toBe(false)
     await expectHttpError(api.post('/boxes/8/requests'), 404)
 
-    // m2 deed aanvraag 9 op doos 8 en ziet die nog, met de game en eigenaar
+    // m2 made request 9 on box 8 and still sees it, with the game and owner
     loginAs('m2')
     const requests = (await api.get<LoanRequest[]>('/requests')).data
     expect(requests.find((request) => request.id === 9)).toMatchObject({

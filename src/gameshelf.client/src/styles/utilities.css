@@ -1,6 +1,6 @@
-/* Een paar kleine hulpclasses voor tekst; voor de rest heeft elk component zijn eigen classes */
+/* A few small helper classes for text; for the rest every component has its own classes */
 
-/* Wel voor schermlezers, niet zichtbaar op het scherm */
+/* Available to screen readers, not visible on the screen */
 .visually-hidden {
   position: absolute !important;
   width: 1px !important;
@@ -37,7 +37,7 @@
   white-space: nowrap;
 }
 
-/* Icoon uit components/icons.tsx: zakt iets, zodat het op één lijn staat met de tekst */
+/* Icon from components/ui/Icons.tsx: moved down slightly, so that it lines up with the text */
 .icon {
   flex-shrink: 0;
   vertical-align: -0.125em;

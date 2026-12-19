@@ -1,4 +1,4 @@
-/* Kaart van een plank: naam en zichtbaarheid bovenaan, aantal games en knoppen onderaan */
+/* Card of a shelf: name and visibility at the top, number of games and buttons at the bottom */
 
 .shelf-card__header {
   display: flex;
@@ -7,7 +7,7 @@
   gap: var(--space-2);
 }
 
-/* Een lange naam loopt door op een nieuwe regel, het label (openbaar/privé) blijft heel */
+/* A long name wraps to a new line, the label (public/private) stays in one piece */
 .shelf-card__title {
   min-width: 0;
   font-size: var(--font-size-lg);

@@ -13,10 +13,10 @@ import {
   toDateString,
 } from './lendingRules'
 
-// Eigenaar: Rayell. Nep-endpoints voor deze feature (alleen actief als VITE_USE_MOCKS=true).
+// Owner: Rayell. Mock endpoints for this feature (only active when VITE_USE_MOCKS=true).
 
-// Opgeslagen zonder afgeleide velden, die rekent de mock per response uit.
-// Een weggehaalde doos blijft bewaard (isRemoved), net als in de backend, zodat aanvragen leesbaar blijven.
+// Stored without derived fields; the mock computes those per response.
+// A removed box is kept (isRemoved), like in the backend, so requests stay readable.
 type BoxRecord = Omit<Box, 'isOnLoan'> & { isRemoved?: boolean }
 type LoanRequestRecord = Omit<LoanRequest, 'ownerId' | 'game' | 'isBoxRemoved'>
 type LoanRecord = Omit<Loan, 'isLate'> & { requestId: number }
@@ -38,7 +38,7 @@ const request = (
   createdOn: string,
 ): LoanRequestRecord => ({ id, boxId, requesterId, status, createdOn })
 
-// Leden en games via de id's uit auth/mocks en catalogue/mocks
+// Members and games through the ids from auth/mocks and catalogue/mocks
 const seedBoxes = (): BoxRecord[] => [
   box(1, 'm4', 6, 'Kaarten gesleeved, één stickervel mist'),
   box(2, 'm2', 1, 'Compleet, doos iets ingedeukt'),
@@ -64,7 +64,7 @@ const seedLoanRequests = (): LoanRequestRecord[] => [
 ]
 
 const seedLoans = (): LoanRecord[] => [
-  // De doos bij de neef: vaste datums, blijft altijd te laat
+  // The box at the cousin's: fixed dates, always stays late
   {
     id: 1,
     boxId: 1,
@@ -113,12 +113,12 @@ const seedLoans = (): LoanRecord[] => [
   },
 ]
 
-// Nep-data voor de uitleenlijst, andere features mogen de id's hergebruiken
+// Mock data for the lending list, other features may reuse the ids
 export const boxes = seedBoxes()
 export const loanRequests = seedLoanRequests()
 export const loans = seedLoans()
 
-// Zet de nep-data terug naar de beginstand (voor tests); de arrays zelf blijven dezelfde
+// Resets the mock data to its initial state (for tests); the arrays themselves stay the same
 export function resetLendingMocks() {
   boxes.splice(0, boxes.length, ...seedBoxes())
   loanRequests.splice(0, loanRequests.length, ...seedLoanRequests())
@@ -132,10 +132,10 @@ export function toBoxDto({ isRemoved: _isRemoved, ...box }: BoxRecord): Box {
   return { ...box, isOnLoan: isBoxOnLoan(box.id) }
 }
 
-// Een doos die (nog) op de uitleenlijst staat
+// A box that is (still) on the lending list
 const findListedBox = (id: number) => boxes.find((b) => b.id === id && !b.isRemoved)
 
-// Met de game en eigenaar van de doos, ook als die van de lijst is gehaald; undefined als de doos niet bestaat
+// With the game and owner of the box, even when it was removed from the list; undefined when the box does not exist
 function toLoanRequestDto(loanRequest: LoanRequestRecord): LoanRequest | undefined {
   const box = boxes.find((b) => b.id === loanRequest.boxId)
   if (!box) return undefined
@@ -149,7 +149,7 @@ export function toLoanDto({ requestId: _requestId, ...loan }: LoanRecord): Loan 
 const boxNotFound = () =>
   HttpResponse.json({ message: 'Deze doos staat niet op de uitleenlijst.' }, { status: 404 })
 
-// Alleen de eigenaar mag zijn doos aanpassen of weghalen, en niet zolang hij is uitgeleend
+// Only the owner may change or remove their box, and not while it is on loan
 function refuseBoxChange(box: BoxRecord, memberId: string, onLoanMessage: string) {
   if (box.ownerId !== memberId) {
     return HttpResponse.json(
@@ -164,7 +164,7 @@ function refuseBoxChange(box: BoxRecord, memberId: string, onLoanMessage: string
 
 const hasLoan = (requestId: number) => loans.some((loan) => loan.requestId === requestId)
 
-// Goedgekeurd, maar de doos is nog niet overgedragen op een clubavond
+// Approved, but the box has not been handed over at a club night yet
 const isAwaitingLoan = (loanRequest: LoanRequestRecord) =>
   loanRequest.status === 'Approved' && !hasLoan(loanRequest.id)
 
@@ -174,7 +174,7 @@ const requestNotFound = () =>
 const alreadyDecided = () =>
   HttpResponse.json({ message: 'Over deze aanvraag is al beslist.' }, { status: 409 })
 
-// Alleen de eigenaar van de doos beslist over een aanvraag, en alleen zolang de doos op de lijst staat
+// Only the owner of the box decides on a request, and only while the box is on the list
 function refuseDecision(loanRequest: LoanRequestRecord, memberId: string) {
   const box = boxes.find((b) => b.id === loanRequest.boxId)
   if (box?.ownerId !== memberId) {
@@ -223,7 +223,7 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 404 },
       )
     }
-    // Bewust geen controle op de collectie: je mag elke game uit de catalogus aanbieden
+    // Deliberately no check on the collection: you may offer any game from the catalogue
     const created: BoxRecord = {
       id: Math.max(0, ...boxes.map((b) => b.id)) + 1,
       ownerId: me.id,
@@ -277,9 +277,9 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 409 },
       )
     }
-    // Van de lijst halen, maar bewaren: de aanvragen en leningen blijven leesbaar
+    // Remove from the list but keep it: the requests and loans stay readable
     box.isRemoved = true
-    // Openstaande aanvragen kunnen niet meer doorgaan, dus die worden afgewezen
+    // Pending requests can no longer go ahead, so they are rejected
     for (const loanRequest of loanRequests) {
       if (loanRequest.boxId === box.id && loanRequest.status === 'Pending') {
         loanRequest.status = 'Rejected'
@@ -288,7 +288,7 @@ export const lendingHandlers: HttpHandler[] = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  // Aanvragen die ik deed en aanvragen op mijn dozen; de client verdeelt ze over de tabs
+  // Requests I made and requests for my boxes; the client divides them over the tabs
   http.get('/api/requests', ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) {
@@ -315,14 +315,14 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 403 },
       )
     }
-    // Een uitgeleende doos kan pas weer worden uitgeleend als hij terug is
+    // A box on loan can only be lent out again once it is back
     if (isBoxOnLoan(box.id)) {
       return HttpResponse.json(
         { message: 'Deze doos is uitgeleend en kan pas worden aangevraagd als hij terug is.' },
         { status: 409 },
       )
     }
-    // Een openstaande of nog niet overgedragen goedkeuring telt als al aangevraagd
+    // A pending request, or an approval not yet handed over, counts as already requested
     const alreadyRequested = loanRequests.some(
       (r) =>
         r.boxId === box.id &&
@@ -362,7 +362,7 @@ export const lendingHandlers: HttpHandler[] = [
         { status: 409 },
       )
     }
-    // Eén goedgekeurde aanvraag per keer, anders zouden twee leden dezelfde doos verwachten
+    // One approved request at a time, otherwise two members would expect the same box
     const awaitingLoan = loanRequests.some(
       (r) => r.boxId === loanRequest.boxId && isAwaitingLoan(r),
     )
@@ -373,7 +373,7 @@ export const lendingHandlers: HttpHandler[] = [
       )
     }
     loanRequest.status = 'Approved'
-    // De doos gaat naar één lid, dus de andere openstaande aanvragen worden afgewezen
+    // The box goes to one member, so the other pending requests are rejected
     for (const other of loanRequests) {
       if (other.boxId === loanRequest.boxId && other.status === 'Pending') {
         other.status = 'Rejected'
@@ -392,7 +392,7 @@ export const lendingHandlers: HttpHandler[] = [
     const refusal = refuseDecision(loanRequest, me.id)
     if (refusal) return refusal
     if (loanRequest.status === 'Rejected') return alreadyDecided()
-    // Afwijzen trekt ook een goedkeuring in, zolang de doos nog niet is overgedragen
+    // Rejecting also withdraws an approval, as long as the box has not been handed over
     if (loanRequest.status === 'Approved' && hasLoan(loanRequest.id)) {
       return HttpResponse.json(
         { message: 'Deze aanvraag is al een lening en kan niet meer worden ingetrokken.' },
@@ -403,7 +403,7 @@ export const lendingHandlers: HttpHandler[] = [
     return HttpResponse.json(toLoanRequestDto(loanRequest))
   }),
 
-  // Leningen waarin ik de doos uitleen of leen
+  // Loans in which I lend out or borrow the box
   http.get('/api/loans', ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) {
@@ -416,7 +416,7 @@ export const lendingHandlers: HttpHandler[] = [
     )
   }),
 
-  // Alle lopende leningen voor het bestuur, de te late bovenaan
+  // All active loans for the committee, the late ones at the top
   http.get('/api/loans/active', ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) {
@@ -441,7 +441,7 @@ export const lendingHandlers: HttpHandler[] = [
     )
   }),
 
-  // De eigenaar start de lening als de doos op de clubavond van eigenaar wisselt
+  // The owner starts the loan when the box is handed over on the club night
   http.post('/api/loans', async ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) {
@@ -519,7 +519,7 @@ export const lendingHandlers: HttpHandler[] = [
     return HttpResponse.json(toLoanDto(loan))
   }),
 
-  // De eigenaar of het bestuur neemt de doos terug in ontvangst, daarna is hij weer beschikbaar
+  // The owner or the committee takes the box back, after that it is available again
   http.post('/api/loans/:id/return', ({ request, params }) => {
     const me = getCurrentMember(request)
     if (!me) {

@@ -18,9 +18,9 @@ const record = (
   return { ownerId, game, status, plays, rating, note }
 }
 
-// Eigenaar: Joran. Collectie-records van de mockleden (id's uit auth/mocks.ts en catalogue/mocks.ts).
-// Planken (shelves/mocks.ts) verwijzen naar de record-id's.
-// daan (m2) zit op het maximum van 3 campagnes, noor (m3) heeft er 1.
+// Owner: Joran. Collection records of the mock members (ids from auth/mocks and catalogue/mocks).
+// Shelves (shelves/mocks.ts) refer to the record ids.
+// daan (m2) is at the maximum of 3 campaigns, noor (m3) has 1.
 export const collectionRecords: CollectionRecord[] = [
   // sanne (m1)
   record('m1', 1, 'Played', 23, 4, 'Uitbreiding 5-6 spelers zit in de doos.'),
@@ -104,7 +104,7 @@ export const collectionHandlers: HttpHandler[] = [
     for (const shelf of shelves) shelf.recordIds = shelf.recordIds.filter((id) => id !== removed.id)
     return new HttpResponse(null, { status: 204 })
   }),
-  // De collectie van het ingelogde lid
+  // The collection of the logged-in member
   http.get('/api/collection', ({ request }) => {
     const me = getCurrentMember(request)
     if (!me) return HttpResponse.json({ message: 'Niet ingelogd' }, { status: 401 })

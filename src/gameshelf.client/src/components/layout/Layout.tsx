@@ -10,7 +10,7 @@ const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
 
 export default function Layout() {
   const { member, isCommittee, logout } = useAuth()
-  // Op smalle schermen zit het menu achter de menuknop
+  // On narrow screens the menu is behind the menu button
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
@@ -34,7 +34,7 @@ export default function Layout() {
             id="main-nav"
             className={menuOpen ? 'navbar__nav is-open' : 'navbar__nav'}
             aria-label="Hoofdmenu"
-            // Na het kiezen van een pagina gaat het menu op smalle schermen weer dicht
+            // On narrow screens the menu closes again after choosing a page
             onClick={(event) => {
               if ((event.target as HTMLElement).closest('a')) setMenuOpen(false)
             }}

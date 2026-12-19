@@ -1,6 +1,6 @@
 namespace GameShelf.Server.Features.Wishlist;
 
-// DTO voor het aanmaken van een wishlistitem
+// DTO for creating a wishlist item
 public class CreateWishlistItemDto
 {
     public int GameId { get; set; }
@@ -8,7 +8,7 @@ public class CreateWishlistItemDto
     public string? Note { get; set; }
 }
 
-// DTO voor het aanpassen van een wishlistitem
+// DTO for updating a wishlist item
 public class UpdateWishlistItemDto
 {
     public int GameId { get; set; }
@@ -16,7 +16,7 @@ public class UpdateWishlistItemDto
     public string? Note { get; set; }
 }
 
-// DTO voor het terugsturen van een wishlistitem
+// DTO for returning a wishlist item
 public class WishlistItemDto
 {
     public int Id { get; set; }

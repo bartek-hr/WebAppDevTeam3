@@ -1,6 +1,6 @@
-/* Formulier om een game aan de catalogus toe te voegen */
+/* Form to add a game to the catalogue */
 
-/* Voorbeeld van de gekozen foto onder de bestandskiezer */
+/* Preview of the chosen photo below the file picker */
 .add-game-page__preview {
   display: block;
   max-height: 160px;

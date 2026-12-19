@@ -7,7 +7,7 @@ namespace GameShelf.Server.Features.Catalogue;
 
 public interface ICatalogueService
 {
-    // Alle filters zijn optioneel en versmallen samen het resultaat
+    // All filters are optional and narrow the result together
     Task<IReadOnlyList<GameDto>> GetAllAsync(
         string? search = null,
         string? category = null,
@@ -48,7 +48,7 @@ public sealed class CatalogueService(IGameRepository gameRepository) : ICatalogu
         CreateGameRequest request,
         CancellationToken cancellationToken = default)
     {
-        // Verplichte velden en lengtes zijn al gecontroleerd via de attributen op CreateGameRequest
+        // Required fields and lengths were already checked by the attributes on CreateGameRequest
         var title = request.Title!.Trim();
         var publisher = request.Publisher!.Trim();
         var releaseYear = request.ReleaseYear!.Value;
@@ -59,8 +59,8 @@ public sealed class CatalogueService(IGameRepository gameRepository) : ICatalogu
         if (request.MinPlayers > request.MaxPlayers)
             return ServiceResult<GameDto>.BadRequest("Het maximum moet minstens gelijk zijn aan het minimum");
 
-        // Dezelfde titel, uitgever en jaar is dezelfde doos. Een andere editie (andere uitgever of
-        // ander jaar) is een aparte game en mag wel.
+        // The same title, publisher and year is the same box. Another edition (other publisher or
+        // other year) is a separate game and is allowed.
         if (await gameRepository.EditionExistsAsync(title, publisher, releaseYear, cancellationToken))
             return ServiceResult<GameDto>.Conflict("Deze editie staat al in de catalogus.");
 

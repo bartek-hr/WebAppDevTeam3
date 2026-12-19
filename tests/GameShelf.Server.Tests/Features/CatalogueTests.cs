@@ -22,7 +22,7 @@ public sealed class CatalogueTests : IDisposable
         string category = "Strategie", int minPlayers = 3, int maxPlayers = 4) =>
         new(title, publisher, releaseYear, category, minPlayers, maxPlayers, 75);
 
-    // Een echt geregistreerd lid met een geldig token, zoals de frontend inlogt
+    // A really registered member with a valid token, like the frontend logs in
     private async Task<HttpClient> CreateMemberClientAsync()
     {
         var client = _factory.CreateClient();

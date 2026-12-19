@@ -1,7 +1,7 @@
 /*
- * Alle algemene stijlen van GameShelf, zonder CSS-framework.
- * Volgorde is belangrijk: latere bestanden winnen bij gelijke specificiteit.
- * Stijlen voor één component staan in een eigen .css-bestand naast dat component.
+ * All general styles of GameShelf, without a CSS framework.
+ * The order matters: later files win at equal specificity.
+ * Styles for a single component are in their own .css file next to that component.
  */
 @import './styles/tokens.css';
 @import './styles/base.css';

@@ -7,7 +7,7 @@ interface ReturnLoanButtonProps {
   loan: Loan
   box?: Box
   borrowerName?: string
-  // Het bestuur ontvangt de doos namens de eigenaar
+  // The committee receives the box on behalf of the owner
   label?: string
 }
 

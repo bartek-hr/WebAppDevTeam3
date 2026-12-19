@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // Alle /api-calls gaan naar de ASP.NET backend (GameShelf.Server)
+      // All /api calls go to the ASP.NET backend (GameShelf.Server)
       '/api': {
         target: 'https://localhost:7264',
         changeOrigin: true,

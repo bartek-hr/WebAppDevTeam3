@@ -17,7 +17,7 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// API & validatie (ongeldige invoer geeft 400 met de eerste validatiemelding als ApiError)
+// API & validation (invalid input gives 400 with the first validation message as ApiError)
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
@@ -46,7 +46,7 @@ builder.Services.AddScoped<ISeedRepository, SeedRepository>();
 builder.Services.AddScoped<IShelfRepository, ShelfRepository>();
 builder.Services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
 
-// Features (registreer hier nieuwe services uit Features/<Domein>/)
+// Features (register new services from Features/<Domain>/ here)
 builder.Services.AddGameShelfAuth(builder.Configuration);
 builder.Services.AddScoped<ICatalogueService, CatalogueService>();
 builder.Services.AddScoped<ICollectionService, CollectionService>();
@@ -66,8 +66,8 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Onverwachte fout: 500 zonder details naar buiten; de exception staat in de log.
-// Twee gelijktijdige wijzigingen van dezelfde rij (RowVersion): de tweede krijgt een 409.
+// Unexpected error: 500 without details to the outside; the exception is in the log.
+// Two concurrent changes of the same row (RowVersion): the second one gets a 409.
 app.UseExceptionHandler(errorApp => errorApp.Run(context =>
 {
     if (context.Features.Get<IExceptionHandlerFeature>()?.Error is DbUpdateConcurrencyException)
@@ -79,7 +79,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(context =>
 
     return context.Response.WriteAsJsonAsync(ApiError.ForStatus(500));
 }));
-// Foutstatus zonder inhoud (bijv. 401, 403 of 404 van het framework) krijgt ook een melding
+// An error status without a body (e.g. 401, 403 or 404 from the framework) also gets a message
 app.UseStatusCodePages(context =>
     context.HttpContext.Response.WriteAsJsonAsync(ApiError.ForStatus(context.HttpContext.Response.StatusCode)));
 
@@ -90,7 +90,7 @@ app.MapStaticAssets();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    // API-documentatie op /scalar
+    // API documentation at /scalar
     app.MapScalarApiReference();
 }
 
@@ -103,18 +103,18 @@ app.UseAuthorization();
 
 app.MapControllers().RequireAuthorization();
 
-// Een onbekende /api-route is een 404, niet de React-app
+// An unknown /api route is a 404, not the React app
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 
-// Alles wat geen /api-route is, gaat naar de React-app
+// Everything that is not an /api route goes to the React app
 app.MapFallbackToFile("/index.html");
 
 await AuthRoleSeeder.TryEnsureRolesAsync(app.Services, app.Logger);
-// Demodata alleen lokaal, nooit in productie
+// Demo data only locally, never in production
 if (app.Environment.IsDevelopment())
     await DevSeeder.TrySeedAsync(app.Services, app.Logger);
 
 app.Run();
 
-// Zichtbaar voor de integratietests (WebApplicationFactory<Program>)
+// Visible to the integration tests (WebApplicationFactory<Program>)
 public partial class Program;

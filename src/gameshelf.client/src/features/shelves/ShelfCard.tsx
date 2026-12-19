@@ -4,7 +4,7 @@ import type { Shelf } from '../../types'
 import ShelfVisibility from './ShelfVisibility'
 import './ShelfCard.css'
 
-// Plank als kaart, voor "mijn planken" en het profiel van een lid
+// Shelf as a card, for "my shelves" and the profile of a member
 export default function ShelfCard({ shelf, actions }: { shelf: Shelf; actions?: ReactNode }) {
   return (
     <div className="card">

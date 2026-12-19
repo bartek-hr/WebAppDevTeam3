@@ -11,7 +11,7 @@ interface WishlistRequestDto {
   note?: string | null
 }
 
-// Eigenaar: Bartosz. Gedeelde nep-endpoints en seed-items voor verlanglijsten (alleen actief als VITE_USE_MOCKS=true).
+// Owner: Bartosz. Shared mock endpoints and seed items for wishlists (only active when VITE_USE_MOCKS=true).
 const seedWishlistItems = (): WishlistItem[] => [
   {
     id: 1,
@@ -61,12 +61,12 @@ const seedWishlistItems = (): WishlistItem[] => [
 
 export const wishlistItems: WishlistItem[] = seedWishlistItems()
 
-// Zet de verlanglijst-items terug naar de seed, zodat tests niet van elkaars volgorde afhangen
+// Resets the wishlist items to the seed, so that tests do not depend on each other's order
 export function resetWishlistMocks() {
   wishlistItems.splice(0, wishlistItems.length, ...seedWishlistItems())
 }
 
-// Open biedingen houden het item vast, net als in de backend
+// Open offers hold the item, like in the backend
 const hasOpenOffers = (itemId: number) =>
   offers.some((offer) => offer.wishlistItemId === itemId && offer.status === 'Open')
 
@@ -317,7 +317,7 @@ export const wishlistHandlers: HttpHandler[] = [
     }
 
     wishlistItems.splice(index, 1)
-    // De biedingen op het item verdwijnen mee
+    // The offers on the item disappear with it
     offers.splice(0, offers.length, ...offers.filter((offer) => offer.wishlistItemId !== itemId))
 
     return new HttpResponse(null, { status: 204 })
