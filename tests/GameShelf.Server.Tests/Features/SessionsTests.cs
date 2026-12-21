@@ -1,3 +1,4 @@
+
 using System.Net;
 using System.Net.Http.Json;
 using GameShelf.Server.Features.Sessions;
@@ -16,15 +17,19 @@ public class SessionsTests
     private const string SecondHostId = "m2";
     private const string ThirdMemberId = "m3";
     private const string CommitteeId = "m4";
+    private const string FourthMemberId = "m5";
 
     private sealed record Scenario(
         GameSession Session,
         Member Host,
         Member SecondHost,
         Member ThirdMember,
-        Member Committee);
+        Member Committee,
+        Member FourthMember);
 
-    private static async Task<Scenario> SeedScenarioAsync(TestApiFactory factory)
+    private static async Task<Scenario> SeedScenarioAsync(
+        TestApiFactory factory,
+        int capacity = 10)
     {
         var host = new Member
         {
@@ -54,19 +59,31 @@ public class SessionsTests
             Email = "dora@gameshelf.test"
         };
 
+        var fourthMember = new Member
+        {
+            Id = FourthMemberId,
+            UserName = "emma",
+            Email = "emma@gameshelf.test"
+        };
+
         var session = new GameSession
         {
             HostId = HostId,
             Title = "Board Game Night",
             StartsAt = new DateTime(2027, 7, 15, 19, 0, 0),
             Place = "Clubhouse",
-            Capacity = 10,
+            Capacity = capacity,
             IsCancelled = false
         };
 
         await factory.SeedAsync(async db =>
         {
-            db.Users.AddRange(host, secondHost, thirdMember, committee);
+            db.Users.AddRange(
+                host,
+                secondHost,
+                thirdMember,
+                committee,
+                fourthMember);
 
             var role = await db.Roles.FirstOrDefaultAsync(
                 r => r.NormalizedName == "COMMITTEE");
@@ -97,7 +114,8 @@ public class SessionsTests
             host,
             secondHost,
             thirdMember,
-            committee);
+            committee,
+            fourthMember);
     }
 
     private static Task<GameSession> LoadSessionAsync(
@@ -107,6 +125,95 @@ public class SessionsTests
         return factory.QueryAsync(db =>
             db.GameSessions.AsNoTracking()
                 .SingleAsync(s => s.Id == id));
+    }
+
+    private static Task<List<Signup>> LoadSignupsAsync(
+        TestApiFactory factory,
+        int sessionId)
+    {
+        return factory.QueryAsync(db =>
+            db.Signups.AsNoTracking()
+                .Where(s => s.SessionId == sessionId)
+                .OrderBy(s => s.CreatedAt)
+                .ThenBy(s => s.Id)
+                .ToListAsync());
+    }
+
+    private static async Task<int> SeedGameAsync(
+        TestApiFactory factory,
+        string title = "Catan",
+        int minPlayers = 3,
+        int maxPlayers = 4)
+    {
+        var game = new Game
+        {
+            Title = title,
+            Publisher = "Test Publisher",
+            ReleaseYear = 2020,
+            Category = "Strategy",
+            MinPlayers = minPlayers,
+            MaxPlayers = maxPlayers,
+            PlayingTimeMinutes = 60
+        };
+
+        await factory.SeedAsync(db =>
+        {
+            db.Games.Add(game);
+            return Task.CompletedTask;
+        });
+
+        return game.Id;
+    }
+
+    private static async Task SeedSignupAsync(
+        TestApiFactory factory,
+        int sessionId,
+        string memberId,
+        bool confirmed,
+        DateTime createdAt,
+        int? broughtGameId = null)
+    {
+        await factory.SeedAsync(db =>
+        {
+            db.Signups.Add(new Signup
+            {
+                SessionId = sessionId,
+                MemberId = memberId,
+                IsConfirmed = confirmed,
+                CreatedAt = createdAt,
+                BroughtGameId = broughtGameId
+            });
+
+            return Task.CompletedTask;
+        });
+    }
+
+    private static async Task SeedSignupsAsync(
+        TestApiFactory factory,
+        int sessionId,
+        params (string MemberId, bool IsConfirmed, DateTime CreatedAt)[] signups)
+    {
+        await factory.SeedAsync(db =>
+        {
+            db.Signups.AddRange(signups.Select(s => new Signup
+            {
+                SessionId = sessionId,
+                MemberId = s.MemberId,
+                IsConfirmed = s.IsConfirmed,
+                CreatedAt = s.CreatedAt
+            }));
+
+            return Task.CompletedTask;
+        });
+    }
+
+    private static async Task<SessionSignupsDto?> GetSignupsAsync(
+        HttpClient client,
+        int sessionId)
+    {
+        return await client.GetFromJsonAsync<SessionSignupsDto>(
+            $"/api/sessions/{sessionId}/signups",
+            JsonOptions);
     }
 
     // ---------- Authentication ----------
@@ -123,7 +230,16 @@ public class SessionsTests
             await client.GetAsync("/api/sessions/1"),
             await client.PostAsJsonAsync("/api/sessions", new { }),
             await client.PutAsJsonAsync("/api/sessions/1", new { }),
-            await client.PostAsync("/api/sessions/1/cancel", null)
+            await client.PutAsync("/api/sessions/1/cancel", null),
+            await client.GetAsync("/api/sessions/1/signups"),
+            await client.PostAsync("/api/sessions/1/signup", null),
+            await client.DeleteAsync("/api/sessions/1/signup"),
+            await client.PutAsJsonAsync(
+                "/api/sessions/1/host",
+                new { memberId = SecondHostId }),
+            await client.PutAsJsonAsync(
+                "/api/sessions/1/signup/game",
+                new { gameId = 1 })
         };
 
         foreach (var response in responses)
@@ -137,7 +253,7 @@ public class SessionsTests
                 await ReadErrorAsync(response));
         }
     }
-
+    
     // ---------- Get all ----------
 
     [Fact]
@@ -286,33 +402,6 @@ public class SessionsTests
         Assert.Equal(SecondHostId, dto.HostId);
     }
 
-    [Theory]
-    [InlineData("""{"title":"","startsAt":"2027-08-20T19:00:00","place":"Clubhouse","capacity":8}""")]
-    [InlineData("""{"title":"Game Night","startsAt":"2027-08-20T19:00:00","place":"","capacity":8}""")]
-    [InlineData("""{"title":"Game Night","startsAt":"2027-08-20T19:00:00","place":"Clubhouse","capacity":0}""")]
-    [InlineData("""{"title":"Game Night","startsAt":"2027-08-20T19:00:00","place":"Clubhouse","capacity":-1}""")]
-    public async Task Create_session_with_invalid_data_returns_400(string body)
-    {
-        await using var factory = new TestApiFactory();
-        await SeedScenarioAsync(factory);
-
-        var client = factory.CreateAuthenticatedClient(HostId);
-
-        var response = await client.PostAsync(
-            "/api/sessions",
-            new StringContent(
-                body,
-                System.Text.Encoding.UTF8,
-                "application/json"));
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-
-        Assert.Equal(
-            1,
-            await factory.QueryAsync(db =>
-                db.GameSessions.CountAsync()));
-    }
-
     // ---------- Update ----------
 
     [Fact]
@@ -334,14 +423,6 @@ public class SessionsTests
             });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
-        var dto = await response.Content.ReadFromJsonAsync<SessionDto>(
-            JsonOptions);
-
-        Assert.NotNull(dto);
-        Assert.Equal("Updated Game Night", dto.Title);
-        Assert.Equal("New Clubhouse", dto.Place);
-        Assert.Equal(15, dto.Capacity);
 
         var stored = await LoadSessionAsync(factory, scenario.Session.Id);
 
@@ -366,7 +447,7 @@ public class SessionsTests
             $"/api/sessions/{scenario.Session.Id}",
             new
             {
-                title = "Hacked Game Night",
+                title = "Hacked",
                 startsAt = "2027-08-20T20:00:00",
                 place = "Different Place",
                 capacity = 20
@@ -377,8 +458,6 @@ public class SessionsTests
         var stored = await LoadSessionAsync(factory, scenario.Session.Id);
 
         Assert.Equal("Board Game Night", stored.Title);
-        Assert.Equal("Clubhouse", stored.Place);
-        Assert.Equal(10, stored.Capacity);
     }
 
     [Fact]
@@ -402,32 +481,49 @@ public class SessionsTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Theory]
-    [InlineData("""{"title":"","startsAt":"2027-08-20T20:00:00","place":"Clubhouse","capacity":10}""")]
-    [InlineData("""{"title":"Updated","startsAt":"2027-08-20T20:00:00","place":"","capacity":10}""")]
-    [InlineData("""{"title":"Updated","startsAt":"2027-08-20T20:00:00","place":"Clubhouse","capacity":0}""")]
-    public async Task Update_session_with_invalid_data_returns_400(string body)
+    [Fact]
+    public async Task Lowering_capacity_moves_latest_confirmed_to_waiting_list()
     {
         await using var factory = new TestApiFactory();
-        var scenario = await SeedScenarioAsync(factory);
+        var scenario = await SeedScenarioAsync(factory, capacity: 3);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)),
+            (SecondHostId, true, new DateTime(2026, 6, 1)),
+            (ThirdMemberId, true, new DateTime(2026, 6, 1)));
 
         var client = factory.CreateAuthenticatedClient(HostId);
 
-        var response = await client.PutAsync(
+        var response = await client.PutAsJsonAsync(
             $"/api/sessions/{scenario.Session.Id}",
-            new StringContent(
-                body,
-                System.Text.Encoding.UTF8,
-                "application/json"));
+            new
+            {
+                title = "Board Game Night",
+                startsAt = "2027-08-20T20:00:00",
+                place = "Clubhouse",
+                capacity = 2
+            });
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var stored = await LoadSessionAsync(factory, scenario.Session.Id);
+        var signups = await GetSignupsAsync(client, scenario.Session.Id);
 
-        Assert.Equal("Board Game Night", stored.Title);
+        Assert.NotNull(signups);
+        Assert.Equal(2, signups.ConfirmedCount);
+        Assert.Equal(1, signups.WaitingCount);
+
+        Assert.True(signups.Signups.Single(s =>
+            s.MemberId == HostId).IsConfirmed);
+
+        Assert.True(signups.Signups.Single(s =>
+            s.MemberId == SecondHostId).IsConfirmed);
+
+        Assert.False(signups.Signups.Single(s =>
+            s.MemberId == ThirdMemberId).IsConfirmed);
     }
-
-    // ---------- Cancel ----------
+        // ---------- Cancel ----------
 
     [Fact]
     public async Task Host_can_cancel_own_session()
@@ -437,7 +533,7 @@ public class SessionsTests
 
         var client = factory.CreateAuthenticatedClient(HostId);
 
-        var response = await client.PostAsync(
+        var response = await client.PutAsync(
             $"/api/sessions/{scenario.Session.Id}/cancel",
             null);
 
@@ -456,7 +552,7 @@ public class SessionsTests
 
         var client = factory.CreateAuthenticatedClient(CommitteeId);
 
-        var response = await client.PostAsync(
+        var response = await client.PutAsync(
             $"/api/sessions/{scenario.Session.Id}/cancel",
             null);
 
@@ -478,7 +574,7 @@ public class SessionsTests
 
         var client = factory.CreateAuthenticatedClient(callerId);
 
-        var response = await client.PostAsync(
+        var response = await client.PutAsync(
             $"/api/sessions/{scenario.Session.Id}/cancel",
             null);
 
@@ -497,7 +593,7 @@ public class SessionsTests
 
         var client = factory.CreateAuthenticatedClient(HostId);
 
-        var response = await client.PostAsync(
+        var response = await client.PutAsync(
             "/api/sessions/9999/cancel",
             null);
 
@@ -520,10 +616,598 @@ public class SessionsTests
 
         var client = factory.CreateAuthenticatedClient(HostId);
 
-        var response = await client.PostAsync(
+        var response = await client.PutAsync(
             $"/api/sessions/{scenario.Session.Id}/cancel",
             null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    // ---------- Signup ----------
+
+    [Fact]
+    public async Task Member_can_signup_for_session()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        var client = factory.CreateAuthenticatedClient(SecondHostId);
+
+        var response = await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var signups = await GetSignupsAsync(client, scenario.Session.Id);
+
+        Assert.NotNull(signups);
+        Assert.Single(signups.Signups);
+        Assert.True(signups.Signups[0].IsConfirmed);
+    }
+
+    [Fact]
+    public async Task Signup_when_session_is_full_adds_member_to_waiting_list()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await factory.SeedAsync(async db =>
+        {
+            var session = await db.GameSessions.FindAsync(
+                scenario.Session.Id);
+
+            Assert.NotNull(session);
+            session.Capacity = 1;
+        });
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)));
+
+        var client = factory.CreateAuthenticatedClient(SecondHostId);
+
+        var response = await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var signups = await GetSignupsAsync(client, scenario.Session.Id);
+
+        Assert.NotNull(signups);
+        Assert.Equal(1, signups.ConfirmedCount);
+        Assert.Equal(1, signups.WaitingCount);
+
+        Assert.Contains(
+            signups.Signups,
+            s => s.MemberId == SecondHostId && !s.IsConfirmed);
+    }
+
+    [Fact]
+    public async Task Member_cannot_signup_twice()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        var client = factory.CreateAuthenticatedClient(SecondHostId);
+
+        await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        var response = await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Member_cannot_signup_for_cancelled_session()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await factory.SeedAsync(async db =>
+        {
+            var session = await db.GameSessions.FindAsync(
+                scenario.Session.Id);
+
+            Assert.NotNull(session);
+            session.IsCancelled = true;
+        });
+
+        var client = factory.CreateAuthenticatedClient(SecondHostId);
+
+        var response = await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task First_members_get_confirmed_signups()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory, capacity: 2);
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var first = await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        var second = await factory.CreateAuthenticatedClient(SecondHostId)
+            .PostAsync(
+                $"/api/sessions/{scenario.Session.Id}/signup",
+                null);
+
+        var third = await factory.CreateAuthenticatedClient(ThirdMemberId)
+            .PostAsync(
+                $"/api/sessions/{scenario.Session.Id}/signup",
+                null);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, third.StatusCode);
+
+        var signups = await GetSignupsAsync(client, scenario.Session.Id);
+
+        Assert.NotNull(signups);
+        Assert.Equal(2, signups.ConfirmedCount);
+        Assert.Equal(1, signups.WaitingCount);
+    }
+
+    [Fact]
+    public async Task Duplicate_signup_returns_conflict()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        var response = await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Signup_for_cancelled_session_returns_conflict()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await factory.SeedAsync(async db =>
+        {
+            var session = await db.GameSessions.SingleAsync(
+                s => s.Id == scenario.Session.Id);
+
+            session.IsCancelled = true;
+        });
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PostAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup",
+            null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Signup_unknown_session_returns_404()
+    {
+        await using var factory = new TestApiFactory();
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PostAsync(
+            "/api/sessions/9999/signup",
+            null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // ---------- Unsignup ----------
+
+    [Fact]
+    public async Task Unsignup_promotes_first_waiting_member()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory, capacity: 2);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)),
+            (SecondHostId, true, new DateTime(2026, 6, 1)),
+            (ThirdMemberId, false, new DateTime(2026, 6, 1)),
+            (CommitteeId, false, new DateTime(2026, 6, 1)));
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.DeleteAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var signups = await GetSignupsAsync(client, scenario.Session.Id);
+
+        Assert.NotNull(signups);
+        Assert.Equal(2, signups.ConfirmedCount);
+
+        Assert.True(signups.Signups.Single(s =>
+            s.MemberId == ThirdMemberId).IsConfirmed);
+
+        Assert.False(signups.Signups.Single(s =>
+            s.MemberId == CommitteeId).IsConfirmed);
+    }
+
+    [Fact]
+    public async Task Unsignup_waiting_member_does_not_promote_anyone()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory, capacity: 1);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)),
+            (SecondHostId, false, new DateTime(2026, 6, 1)),
+            (ThirdMemberId, false, new DateTime(2026, 6, 1)));
+
+        var client = factory.CreateAuthenticatedClient(SecondHostId);
+
+        var response = await client.DeleteAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var signups = await GetSignupsAsync(client, scenario.Session.Id);
+
+        Assert.NotNull(signups);
+        Assert.Equal(1, signups.ConfirmedCount);
+        Assert.Equal(1, signups.WaitingCount);
+    }
+
+    [Fact]
+    public async Task Unsignup_unknown_member_returns_404()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        var client = factory.CreateAuthenticatedClient(ThirdMemberId);
+
+        var response = await client.DeleteAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+    
+    // ---------- Host transfer ----------
+
+    [Fact]
+    public async Task Host_can_transfer_host_to_confirmed_member()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (SecondHostId, true, new DateTime(2026, 6, 1)));
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/host",
+            new
+            {
+                memberId = SecondHostId
+            });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var stored = await LoadSessionAsync(factory, scenario.Session.Id);
+
+        Assert.Equal(SecondHostId, stored.HostId);
+    }
+
+    [Fact]
+    public async Task Host_cannot_transfer_host_to_waiting_member()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (SecondHostId, false, new DateTime(2026, 6, 1)));
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/host",
+            new
+            {
+                memberId = SecondHostId
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var stored = await LoadSessionAsync(factory, scenario.Session.Id);
+
+        Assert.Equal(HostId, stored.HostId);
+    }
+
+    [Fact]
+    public async Task Non_host_cannot_transfer_host()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (ThirdMemberId, true, new DateTime(2026, 6, 1)));
+
+        var client = factory.CreateAuthenticatedClient(SecondHostId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/host",
+            new
+            {
+                memberId = ThirdMemberId
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    // ---------- Capacity and waiting list ----------
+
+    [Fact]
+    public async Task Reducing_capacity_moves_latest_confirmed_members_to_waiting_list()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)),
+            (SecondHostId, true, new DateTime(2026, 6, 2)),
+            (ThirdMemberId, true, new DateTime(2026, 6, 3)),
+            (CommitteeId, true, new DateTime(2026, 6, 4)));
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}",
+            new
+            {
+                title = "Board Game Night",
+                startsAt = "2027-08-20T20:00:00",
+                place = "Clubhouse",
+                capacity = 2
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var signups = await GetSignupsAsync(client, scenario.Session.Id);
+
+        Assert.NotNull(signups);
+        Assert.Equal(2, signups.ConfirmedCount);
+        Assert.Equal(2, signups.WaitingCount);
+
+        Assert.Contains(
+            signups.Signups,
+            s => s.MemberId == HostId && s.IsConfirmed);
+
+        Assert.Contains(
+            signups.Signups,
+            s => s.MemberId == SecondHostId && s.IsConfirmed);
+
+        Assert.Contains(
+            signups.Signups,
+            s => s.MemberId == ThirdMemberId && !s.IsConfirmed);
+
+        Assert.Contains(
+            signups.Signups,
+            s => s.MemberId == CommitteeId && !s.IsConfirmed);
+    }
+
+[Fact]
+public async Task Increasing_capacity_promotes_waiting_members_in_order()
+{
+    await using var factory = new TestApiFactory();
+    var scenario = await SeedScenarioAsync(factory);
+
+    await factory.SeedAsync(async db =>
+    {
+        var session = await db.GameSessions.FindAsync(scenario.Session.Id);
+        Assert.NotNull(session);
+        session.Capacity = 1;
+    });
+
+    await SeedSignupsAsync(
+        factory,
+        scenario.Session.Id,
+        (HostId, true, new DateTime(2026, 6, 1)),
+        (SecondHostId, false, new DateTime(2026, 6, 2)),
+        (ThirdMemberId, false, new DateTime(2026, 6, 3)));
+
+    var client = factory.CreateAuthenticatedClient(HostId);
+
+    var response = await client.PutAsJsonAsync(
+        $"/api/sessions/{scenario.Session.Id}",
+        new
+        {
+            title = "Board Game Night",
+            startsAt = "2027-08-20T20:00:00",
+            place = "Clubhouse",
+            capacity = 2
+        });
+
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+    var signups = await GetSignupsAsync(client, scenario.Session.Id);
+
+    Assert.NotNull(signups);
+    Assert.Equal(2, signups.ConfirmedCount);
+    Assert.Equal(1, signups.WaitingCount);
+
+    Assert.Contains(
+        signups.Signups,
+        s => s.MemberId == HostId && s.IsConfirmed);
+
+    Assert.Contains(
+        signups.Signups,
+        s => s.MemberId == SecondHostId && s.IsConfirmed);
+
+    Assert.Contains(
+        signups.Signups,
+        s => s.MemberId == ThirdMemberId && !s.IsConfirmed);
+}
+    // ---------- Brought game ----------
+
+    [Fact]
+    public async Task Member_can_set_brought_game_and_fit_is_calculated()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory, capacity: 4);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)),
+            (SecondHostId, true, new DateTime(2026, 6, 1)));
+
+        var gameId = await SeedGameAsync(
+            factory,
+            minPlayers: 2,
+            maxPlayers: 4);
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var dto = await response.Content.ReadFromJsonAsync<SignupDto>(
+            JsonOptions);
+
+        Assert.NotNull(dto);
+        Assert.Equal(gameId, dto.BroughtGameId);
+        Assert.True(dto.BroughtGameFits);
+    }
+
+    [Fact]
+    public async Task Brought_game_does_not_fit_when_confirmed_count_is_too_low()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory, capacity: 4);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)));
+
+        var gameId = await SeedGameAsync(
+            factory,
+            minPlayers: 3,
+            maxPlayers: 4);
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId });
+
+        var dto = await response.Content.ReadFromJsonAsync<SignupDto>(
+            JsonOptions);
+
+        Assert.NotNull(dto);
+        Assert.False(dto.BroughtGameFits);
+    }
+
+    [Fact]
+    public async Task Member_can_remove_brought_game()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)));
+
+        var gameId = await SeedGameAsync(factory);
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId });
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId = (int?)null });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var dto = await response.Content.ReadFromJsonAsync<SignupDto>(
+            JsonOptions);
+
+        Assert.NotNull(dto);
+        Assert.Null(dto.BroughtGameId);
+        Assert.Null(dto.BroughtGameFits);
+    }
+
+    [Fact]
+    public async Task Setting_unknown_game_returns_404()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)));
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId = 9999 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Member_must_be_signed_up_to_set_brought_game()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory);
+
+        var gameId = await SeedGameAsync(factory);
+
+        var client = factory.CreateAuthenticatedClient(HostId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }

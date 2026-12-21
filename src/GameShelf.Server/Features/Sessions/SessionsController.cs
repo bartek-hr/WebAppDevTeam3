@@ -2,6 +2,7 @@ using GameShelf.Server.Features.Auth;
 using GameShelf.Server.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GameShelf.Server.Features.Sessions;
 
 namespace GameShelf.Server.Features.Sessions;
 
@@ -11,36 +12,25 @@ namespace GameShelf.Server.Features.Sessions;
 public sealed class SessionsController(
     ISessionsService sessionsService) : ControllerBase
 {
-    // GET: api/sessions
     [HttpGet]
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
-        if (User.GetMemberId() is null)
-            return ServiceResult.Unauthorized().ToActionResult();
-
         var result = await sessionsService.GetAllAsync(cancellationToken);
-
         return result.ToActionResult();
     }
 
-    // GET: api/sessions/1
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(
         int id,
         CancellationToken cancellationToken)
     {
-        if (User.GetMemberId() is null)
-            return ServiceResult.Unauthorized().ToActionResult();
-
         var result = await sessionsService.GetByIdAsync(
-            id,
-            cancellationToken);
+            id, cancellationToken);
 
         return result.ToActionResult();
     }
 
-    // POST: api/sessions
     [HttpPost]
     public async Task<IActionResult> Create(
         CreateSessionDto dto,
@@ -52,14 +42,11 @@ public sealed class SessionsController(
             return ServiceResult.Unauthorized().ToActionResult();
 
         var result = await sessionsService.CreateAsync(
-            userId,
-            dto,
-            cancellationToken);
+            userId, dto, cancellationToken);
 
         return result.ToActionResult();
     }
 
-    // PUT: api/sessions/1
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(
         int id,
@@ -72,16 +59,12 @@ public sealed class SessionsController(
             return ServiceResult.Unauthorized().ToActionResult();
 
         var result = await sessionsService.UpdateAsync(
-            id,
-            userId,
-            dto,
-            cancellationToken);
+            id, userId, dto, cancellationToken);
 
         return result.ToActionResult();
     }
 
-    // POST: api/sessions/1/cancel
-    [HttpPost("{id:int}/cancel")]
+    [HttpPut("{id:int}/cancel")]
     public async Task<IActionResult> Cancel(
         int id,
         CancellationToken cancellationToken)
@@ -94,10 +77,89 @@ public sealed class SessionsController(
         var isCommittee = User.IsInRole(AuthRoles.Committee);
 
         var result = await sessionsService.CancelAsync(
-            id,
-            userId,
-            isCommittee,
-            cancellationToken);
+            id, userId, isCommittee, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    // GET: api/sessions/1/signups
+    [HttpGet("{id:int}/signups")]
+    public async Task<IActionResult> GetSignups(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessionsService.GetSignupsAsync(
+            id, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    // POST: api/sessions/1/signup
+    [HttpPost("{id:int}/signup")]
+    public async Task<IActionResult> Signup(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetMemberId();
+
+        if (userId is null)
+            return ServiceResult.Unauthorized().ToActionResult();
+
+        var result = await sessionsService.SignupAsync(
+            id, userId, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    // DELETE: api/sessions/1/signup
+    [HttpDelete("{id:int}/signup")]
+    public async Task<IActionResult> Unsignup(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetMemberId();
+
+        if (userId is null)
+            return ServiceResult.Unauthorized().ToActionResult();
+
+        var result = await sessionsService.UnsignupAsync(
+            id, userId, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    // PUT: api/sessions/1/host
+    [HttpPut("{id:int}/host")]
+    public async Task<IActionResult> TransferHost(
+        int id,
+        TransferHostDto dto,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetMemberId();
+
+        if (userId is null)
+            return ServiceResult.Unauthorized().ToActionResult();
+
+        var result = await sessionsService.TransferHostAsync(
+            id, userId, dto.MemberId, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    // PUT: api/sessions/1/signup/game
+    [HttpPut("{id:int}/signup/game")]
+    public async Task<IActionResult> SetBroughtGame(
+        int id,
+        SignupGameDto dto,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetMemberId();
+
+        if (userId is null)
+            return ServiceResult.Unauthorized().ToActionResult();
+
+        var result = await sessionsService.SetBroughtGameAsync(
+            id, userId, dto.GameId, cancellationToken);
 
         return result.ToActionResult();
     }
