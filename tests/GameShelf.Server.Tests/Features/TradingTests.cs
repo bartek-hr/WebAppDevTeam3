@@ -491,9 +491,11 @@ public class TradingTests
         var otherGame = NewOffer(scenario.ThirdAzul, BidderId, scenario.Catan, today);
         // Another bidder on the same wishlist item
         var otherBidder = NewOffer(scenario.OwnerWingspan, ThirdId, scenario.Catan, today);
+        // Another bidder offering on a different member's wishlist item for the same game
+        var otherBidderSameGameElsewhere = NewOffer(scenario.CommitteeWingspan, ThirdId, scenario.Catan, today);
         await factory.SeedAsync(db =>
         {
-            db.Offers.AddRange(target, sameItem, sameGameElsewhere, otherGame, otherBidder);
+            db.Offers.AddRange(target, sameItem, sameGameElsewhere, otherGame, otherBidder, otherBidderSameGameElsewhere);
             return Task.CompletedTask;
         });
         var ownerClient = factory.CreateAuthenticatedClient(OwnerId);
@@ -512,6 +514,7 @@ public class TradingTests
         Assert.Equal(OfferStatus.Cancelled, (await LoadOfferAsync(factory, sameItem.Id)).Status);
         Assert.Equal(OfferStatus.Cancelled, (await LoadOfferAsync(factory, sameGameElsewhere.Id)).Status);
         Assert.Equal(OfferStatus.Open, (await LoadOfferAsync(factory, otherGame.Id)).Status);
+        Assert.Equal(OfferStatus.Open, (await LoadOfferAsync(factory, otherBidderSameGameElsewhere.Id)).Status);
         // The item is fulfilled, so another bidder's open offer on it is rejected and no longer valid
         Assert.Equal(OfferStatus.Rejected, (await LoadOfferAsync(factory, otherBidder.Id)).Status);
         var bidderView = await factory.CreateAuthenticatedClient(ThirdId)
