@@ -173,7 +173,7 @@ public sealed class SessionsService(
             .OrderByDescending(signup => signup.IsConfirmed)
             .ThenBy(signup => signup.CreatedAt)
             .ThenBy(signup => signup.Id)
-            .Select(signup => MapSignupToDto(signup, confirmedCount))
+            .Select(signup => MapSignupToDto(signup, confirmedCount, signup.BroughtGame))
             .ToList();
 
         return ServiceResult<SessionSignupsDto>.Ok(new SessionSignupsDto
@@ -302,13 +302,14 @@ public sealed class SessionsService(
         }
 
         signup.BroughtGameId = gameId;
-        signup.BroughtGame = game;
+        if (!gameId.HasValue)
+            signup.BroughtGame = null;
 
         await sessionRepository.SaveChangesAsync(cancellationToken);
 
         var confirmedCount = session.Signups.Count(entry => entry.IsConfirmed);
 
-        return ServiceResult<SignupDto>.Ok(MapSignupToDto(signup, confirmedCount));
+        return ServiceResult<SignupDto>.Ok(MapSignupToDto(signup, confirmedCount, game));
     }
 
     private static void RebalanceSignups(GameSession session)
@@ -343,7 +344,7 @@ public sealed class SessionsService(
             signup.IsConfirmed = true;
     }
 
-    private static SignupDto MapSignupToDto(Signup signup, int confirmedCount) => new()
+    private static SignupDto MapSignupToDto(Signup signup, int confirmedCount, Game? broughtGame) => new()
     {
         Id = signup.Id,
         MemberId = signup.MemberId,
@@ -351,11 +352,11 @@ public sealed class SessionsService(
         IsConfirmed = signup.IsConfirmed,
         CreatedAt = signup.CreatedAt,
         BroughtGameId = signup.BroughtGameId,
-        BroughtGameTitle = signup.BroughtGame?.Title,
-        BroughtGameFits = signup.BroughtGame is null
+        BroughtGameTitle = broughtGame?.Title,
+        BroughtGameFits = broughtGame is null
             ? null
-            : confirmedCount >= signup.BroughtGame.MinPlayers
-                && confirmedCount <= signup.BroughtGame.MaxPlayers,
+            : confirmedCount >= broughtGame.MinPlayers
+                && confirmedCount <= broughtGame.MaxPlayers,
     };
 
     private static SessionDto MapToDto(GameSession session) => new()
