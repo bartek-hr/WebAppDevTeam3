@@ -67,5 +67,5 @@ internal static class CollectionMappings
         shelf.Name,
         shelf.Description,
         shelf.IsPublic,
-        shelf.Records.OrderBy(r => r.Id).Select(r => r.Id).ToList());
+        shelf.Records.OrderBy(record => record.Id).Select(record => record.Id).ToList());
 }

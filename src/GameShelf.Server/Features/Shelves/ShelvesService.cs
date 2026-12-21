@@ -27,7 +27,7 @@ public sealed class ShelvesService(
     {
         var shelves = await shelfRepository.GetVisibleByOwnerAsync(callerId, callerId, cancellationToken);
 
-        return ServiceResult<List<ShelfDto>>.Ok(shelves.Select(s => s.ToShelfDto()).ToList());
+        return ServiceResult<List<ShelfDto>>.Ok(shelves.Select(shelf => shelf.ToShelfDto()).ToList());
     }
 
     public async Task<ServiceResult<List<ShelfDto>>> GetMemberShelvesAsync(
@@ -40,7 +40,7 @@ public sealed class ShelvesService(
 
         var shelves = await shelfRepository.GetVisibleByOwnerAsync(memberId, callerId, cancellationToken);
 
-        return ServiceResult<List<ShelfDto>>.Ok(shelves.Select(s => s.ToShelfDto()).ToList());
+        return ServiceResult<List<ShelfDto>>.Ok(shelves.Select(shelf => shelf.ToShelfDto()).ToList());
     }
 
     public async Task<ServiceResult<ShelfDetailDto>> GetByIdAsync(
@@ -125,7 +125,7 @@ public sealed class ShelvesService(
         if (record is null)
             return ServiceResult<ShelfDto>.BadRequest("Kies een game uit je eigen collectie.");
 
-        if (shelf.Records.Any(r => r.Id == record.Id))
+        if (shelf.Records.Any(existing => existing.Id == record.Id))
             return ServiceResult<ShelfDto>.Conflict("Deze game staat al op de plank.");
 
         shelf.Records.Add(record);
@@ -145,7 +145,7 @@ public sealed class ShelvesService(
         if (shelf is null)
             return ServiceResult.NotFound("Plank niet gevonden.");
 
-        var record = shelf.Records.FirstOrDefault(r => r.Id == recordId);
+        var record = shelf.Records.FirstOrDefault(existing => existing.Id == recordId);
         if (record is null)
             return ServiceResult.NotFound("Game staat niet op deze plank.");
 

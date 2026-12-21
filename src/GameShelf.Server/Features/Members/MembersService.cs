@@ -18,7 +18,7 @@ public sealed class MembersService(IMemberRepository memberRepository) : IMember
         var members = await memberRepository.GetAllAsync(cancellationToken);
 
         var profiles = members
-            .Select(m => m.ToDto(committeeMemberIds.Contains(m.Id)))
+            .Select(member => member.ToDto(committeeMemberIds.Contains(member.Id)))
             .ToList();
 
         return ServiceResult<List<MemberDto>>.Ok(profiles);

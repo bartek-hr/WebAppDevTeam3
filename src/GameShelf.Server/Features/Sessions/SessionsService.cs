@@ -59,27 +59,21 @@ public interface ISessionsService
 
 public sealed class SessionsService(
     IGameSessionRepository sessionRepository,
+    IGameRepository gameRepository,
     TimeProvider timeProvider) : ISessionsService
 {
-    public async Task<ServiceResult<List<SessionDto>>> GetAllAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<List<SessionDto>>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var sessions = await sessionRepository.GetAllAsync(cancellationToken);
 
-        return ServiceResult<List<SessionDto>>.Ok(
-            sessions.Select(MapToDto).ToList());
+        return ServiceResult<List<SessionDto>>.Ok(sessions.Select(MapToDto).ToList());
     }
 
-    public async Task<ServiceResult<SessionDto>> GetByIdAsync(
-        int id,
-        CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<SessionDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        var session = await sessionRepository.GetByIdAsync(
-            id, cancellationToken);
-
+        var session = await sessionRepository.GetByIdAsync(id, cancellationToken);
         if (session is null)
-            return ServiceResult<SessionDto>.NotFound(
-                "Spelavond niet gevonden.");
+            return ServiceResult<SessionDto>.NotFound("Spelavond niet gevonden.");
 
         return ServiceResult<SessionDto>.Ok(MapToDto(session));
     }
@@ -89,9 +83,7 @@ public sealed class SessionsService(
         CreateSessionDto dto,
         CancellationToken cancellationToken = default)
     {
-        var validationError = ValidateSession(
-            dto.Title, dto.StartsAt, dto.Place, dto.Capacity);
-
+        var validationError = ValidateSession(dto.Title, dto.StartsAt, dto.Place, dto.Capacity);
         if (validationError is not null)
             return ServiceResult<SessionDto>.BadRequest(validationError);
 
@@ -102,17 +94,14 @@ public sealed class SessionsService(
             StartsAt = dto.StartsAt,
             Place = dto.Place.Trim(),
             Capacity = dto.Capacity,
-            IsCancelled = false
+            IsCancelled = false,
         };
 
         await sessionRepository.AddAsync(session, cancellationToken);
 
-        var created = await sessionRepository.GetByIdAsync(
-            session.Id, cancellationToken);
+        var created = await sessionRepository.GetByIdAsync(session.Id, cancellationToken);
 
-        return ServiceResult<SessionDto>.Created(
-            MapToDto(created!),
-            $"/api/sessions/{created!.Id}");
+        return ServiceResult<SessionDto>.Created(MapToDto(created!), $"/api/sessions/{created!.Id}");
     }
 
     public async Task<ServiceResult<SessionDto>> UpdateAsync(
@@ -121,24 +110,17 @@ public sealed class SessionsService(
         UpdateSessionDto dto,
         CancellationToken cancellationToken = default)
     {
-        var session = await sessionRepository.GetWithSignupsAsync(
-            id, cancellationToken);
-
+        var session = await sessionRepository.FindWithSignupsAsync(id, cancellationToken);
         if (session is null)
-            return ServiceResult<SessionDto>.NotFound(
-                "Spelavond niet gevonden.");
+            return ServiceResult<SessionDto>.NotFound("Spelavond niet gevonden.");
 
         if (session.HostId != userId)
-            return ServiceResult<SessionDto>.Forbidden(
-                "Je mag alleen je eigen spelavond bewerken.");
+            return ServiceResult<SessionDto>.Forbidden("Je mag alleen je eigen spelavond bewerken.");
 
         if (session.IsCancelled)
-            return ServiceResult<SessionDto>.Conflict(
-                "Een geannuleerde spelavond kan niet worden bewerkt.");
+            return ServiceResult<SessionDto>.Conflict("Een geannuleerde spelavond kan niet worden bewerkt.");
 
-        var validationError = ValidateSession(
-            dto.Title, dto.StartsAt, dto.Place, dto.Capacity);
-
+        var validationError = ValidateSession(dto.Title, dto.StartsAt, dto.Place, dto.Capacity);
         if (validationError is not null)
             return ServiceResult<SessionDto>.BadRequest(validationError);
 
@@ -160,19 +142,15 @@ public sealed class SessionsService(
         bool isCommittee,
         CancellationToken cancellationToken = default)
     {
-        var session = await sessionRepository.FindByIdAsync(
-            id, cancellationToken);
-
+        var session = await sessionRepository.FindByIdAsync(id, cancellationToken);
         if (session is null)
             return ServiceResult.NotFound("Spelavond niet gevonden.");
 
         if (session.HostId != userId && !isCommittee)
-            return ServiceResult.Forbidden(
-                "Je mag deze spelavond niet annuleren.");
+            return ServiceResult.Forbidden("Je mag deze spelavond niet annuleren.");
 
         if (session.IsCancelled)
-            return ServiceResult.Conflict(
-                "Deze spelavond is al geannuleerd.");
+            return ServiceResult.Conflict("Deze spelavond is al geannuleerd.");
 
         session.IsCancelled = true;
 
@@ -185,31 +163,27 @@ public sealed class SessionsService(
         int id,
         CancellationToken cancellationToken = default)
     {
-        var session = await sessionRepository.GetWithSignupsAsync(
-            id, cancellationToken);
-
+        var session = await sessionRepository.GetWithSignupsAsync(id, cancellationToken);
         if (session is null)
-            return ServiceResult<SessionSignupsDto>.NotFound(
-                "Spelavond niet gevonden.");
+            return ServiceResult<SessionSignupsDto>.NotFound("Spelavond niet gevonden.");
 
-        var confirmedCount = session.Signups.Count(s => s.IsConfirmed);
+        var confirmedCount = session.Signups.Count(signup => signup.IsConfirmed);
 
         var signups = session.Signups
-            .OrderByDescending(s => s.IsConfirmed)
-            .ThenBy(s => s.CreatedAt)
-            .ThenBy(s => s.Id)
-            .Select(s => MapSignupToDto(s, confirmedCount))
+            .OrderByDescending(signup => signup.IsConfirmed)
+            .ThenBy(signup => signup.CreatedAt)
+            .ThenBy(signup => signup.Id)
+            .Select(signup => MapSignupToDto(signup, confirmedCount))
             .ToList();
 
-        return ServiceResult<SessionSignupsDto>.Ok(
-            new SessionSignupsDto
-            {
-                SessionId = session.Id,
-                Capacity = session.Capacity,
-                ConfirmedCount = confirmedCount,
-                WaitingCount = signups.Count(s => !s.IsConfirmed),
-                Signups = signups
-            });
+        return ServiceResult<SessionSignupsDto>.Ok(new SessionSignupsDto
+        {
+            SessionId = session.Id,
+            Capacity = session.Capacity,
+            ConfirmedCount = confirmedCount,
+            WaitingCount = signups.Count(signup => !signup.IsConfirmed),
+            Signups = signups,
+        });
     }
 
     public async Task<ServiceResult<SignupDto>> SignupAsync(
@@ -217,29 +191,24 @@ public sealed class SessionsService(
         string memberId,
         CancellationToken cancellationToken = default)
     {
-        var session = await sessionRepository.GetWithSignupsAsync(
-            id, cancellationToken);
-
+        var session = await sessionRepository.FindWithSignupsAsync(id, cancellationToken);
         if (session is null)
-            return ServiceResult<SignupDto>.NotFound(
-                "Spelavond niet gevonden.");
+            return ServiceResult<SignupDto>.NotFound("Spelavond niet gevonden.");
 
         if (session.IsCancelled)
-            return ServiceResult<SignupDto>.Conflict(
-                "Deze spelavond is geannuleerd.");
+            return ServiceResult<SignupDto>.Conflict("Deze spelavond is geannuleerd.");
 
-        if (session.Signups.Any(s => s.MemberId == memberId))
-            return ServiceResult<SignupDto>.Conflict(
-                "Je bent al aangemeld voor deze spelavond.");
+        if (session.Signups.Any(signup => signup.MemberId == memberId))
+            return ServiceResult<SignupDto>.Conflict("Je bent al aangemeld voor deze spelavond.");
 
-        var confirmedCount = session.Signups.Count(s => s.IsConfirmed);
+        var confirmedCount = session.Signups.Count(signup => signup.IsConfirmed);
 
         var signup = new Signup
         {
             SessionId = id,
             MemberId = memberId,
             CreatedAt = timeProvider.GetUtcNow().UtcDateTime,
-            IsConfirmed = confirmedCount < session.Capacity
+            IsConfirmed = confirmedCount < session.Capacity,
         };
 
         await sessionRepository.AddSignupAsync(signup, cancellationToken);
@@ -251,7 +220,7 @@ public sealed class SessionsService(
                 Id = signup.Id,
                 MemberId = signup.MemberId,
                 IsConfirmed = signup.IsConfirmed,
-                CreatedAt = signup.CreatedAt
+                CreatedAt = signup.CreatedAt,
             },
             $"/api/sessions/{id}/signups");
     }
@@ -261,25 +230,18 @@ public sealed class SessionsService(
         string memberId,
         CancellationToken cancellationToken = default)
     {
-        var session = await sessionRepository.GetWithSignupsAsync(
-            id, cancellationToken);
-
+        var session = await sessionRepository.FindWithSignupsAsync(id, cancellationToken);
         if (session is null)
             return ServiceResult.NotFound("Spelavond niet gevonden.");
 
-        var signup = session.Signups.FirstOrDefault(
-            s => s.MemberId == memberId);
-
+        var signup = session.Signups.FirstOrDefault(signup => signup.MemberId == memberId);
         if (signup is null)
-            return ServiceResult.NotFound(
-                "Je bent niet aangemeld voor deze spelavond.");
+            return ServiceResult.NotFound("Je bent niet aangemeld voor deze spelavond.");
 
         var wasConfirmed = signup.IsConfirmed;
 
         session.Signups.Remove(signup);
-
-        await sessionRepository.RemoveSignupAsync(
-            signup, cancellationToken);
+        await sessionRepository.RemoveSignupAsync(signup, cancellationToken);
 
         if (wasConfirmed)
             PromoteWaiting(session);
@@ -295,26 +257,20 @@ public sealed class SessionsService(
         string newHostId,
         CancellationToken cancellationToken = default)
     {
-        var session = await sessionRepository.GetWithSignupsAsync(
-            id, cancellationToken);
-
+        var session = await sessionRepository.FindWithSignupsAsync(id, cancellationToken);
         if (session is null)
             return ServiceResult.NotFound("Spelavond niet gevonden.");
 
         if (session.HostId != currentHostId)
-            return ServiceResult.Forbidden(
-                "Alleen de huidige host kan het hostschap overdragen.");
+            return ServiceResult.Forbidden("Alleen de huidige host kan het hostschap overdragen.");
 
         if (session.IsCancelled)
-            return ServiceResult.Conflict(
-                "Het hostschap kan niet worden overgedragen van een geannuleerde spelavond.");
+            return ServiceResult.Conflict("Het hostschap kan niet worden overgedragen van een geannuleerde spelavond.");
 
         var newHostSignup = session.Signups.FirstOrDefault(
-            s => s.MemberId == newHostId && s.IsConfirmed);
-
+            signup => signup.MemberId == newHostId && signup.IsConfirmed);
         if (newHostSignup is null)
-            return ServiceResult.BadRequest(
-                "De nieuwe host moet een bevestigde deelnemer zijn.");
+            return ServiceResult.BadRequest("De nieuwe host moet een bevestigde deelnemer zijn.");
 
         session.HostId = newHostId;
 
@@ -329,30 +285,20 @@ public sealed class SessionsService(
         int? gameId,
         CancellationToken cancellationToken = default)
     {
-        var session = await sessionRepository.GetWithSignupsAsync(
-            id, cancellationToken);
-
+        var session = await sessionRepository.FindWithSignupsAsync(id, cancellationToken);
         if (session is null)
-            return ServiceResult<SignupDto>.NotFound(
-                "Spelavond niet gevonden.");
+            return ServiceResult<SignupDto>.NotFound("Spelavond niet gevonden.");
 
-        var signup = session.Signups.FirstOrDefault(
-            s => s.MemberId == memberId);
-
+        var signup = session.Signups.FirstOrDefault(signup => signup.MemberId == memberId);
         if (signup is null)
-            return ServiceResult<SignupDto>.NotFound(
-                "Je moet aangemeld zijn om een game te koppelen.");
+            return ServiceResult<SignupDto>.NotFound("Je moet aangemeld zijn om een game te koppelen.");
 
         Game? game = null;
-
         if (gameId.HasValue)
         {
-            game = await sessionRepository.GetGameAsync(
-                gameId.Value, cancellationToken);
-
+            game = await gameRepository.GetByIdAsync(gameId.Value, cancellationToken);
             if (game is null)
-                return ServiceResult<SignupDto>.NotFound(
-                    "Game niet gevonden.");
+                return ServiceResult<SignupDto>.NotFound("Game niet gevonden.");
         }
 
         signup.BroughtGameId = gameId;
@@ -360,18 +306,17 @@ public sealed class SessionsService(
 
         await sessionRepository.SaveChangesAsync(cancellationToken);
 
-        var confirmedCount = session.Signups.Count(s => s.IsConfirmed);
+        var confirmedCount = session.Signups.Count(entry => entry.IsConfirmed);
 
-        return ServiceResult<SignupDto>.Ok(
-            MapSignupToDto(signup, confirmedCount));
+        return ServiceResult<SignupDto>.Ok(MapSignupToDto(signup, confirmedCount));
     }
 
     private static void RebalanceSignups(GameSession session)
     {
         var confirmed = session.Signups
-            .Where(s => s.IsConfirmed)
-            .OrderBy(s => s.CreatedAt)
-            .ThenBy(s => s.Id)
+            .Where(signup => signup.IsConfirmed)
+            .OrderBy(signup => signup.CreatedAt)
+            .ThenBy(signup => signup.Id)
             .ToList();
 
         foreach (var signup in confirmed.Skip(session.Capacity))
@@ -382,56 +327,48 @@ public sealed class SessionsService(
 
     private static void PromoteWaiting(GameSession session)
     {
-        var confirmedCount = session.Signups.Count(s => s.IsConfirmed);
+        var confirmedCount = session.Signups.Count(signup => signup.IsConfirmed);
         var availableSpots = session.Capacity - confirmedCount;
 
         if (availableSpots <= 0)
             return;
 
         var waiting = session.Signups
-            .Where(s => !s.IsConfirmed)
-            .OrderBy(s => s.CreatedAt)
-            .ThenBy(s => s.Id)
+            .Where(signup => !signup.IsConfirmed)
+            .OrderBy(signup => signup.CreatedAt)
+            .ThenBy(signup => signup.Id)
             .Take(availableSpots);
 
         foreach (var signup in waiting)
             signup.IsConfirmed = true;
     }
 
-    private static SignupDto MapSignupToDto(
-        Signup signup,
-        int confirmedCount)
+    private static SignupDto MapSignupToDto(Signup signup, int confirmedCount) => new()
     {
-        return new SignupDto
-        {
-            Id = signup.Id,
-            MemberId = signup.MemberId,
-            MemberName = signup.Member?.UserName ?? "",
-            IsConfirmed = signup.IsConfirmed,
-            CreatedAt = signup.CreatedAt,
-            BroughtGameId = signup.BroughtGameId,
-            BroughtGameTitle = signup.BroughtGame?.Title,
-            BroughtGameFits = signup.BroughtGame is null
-                ? null
-                : confirmedCount >= signup.BroughtGame.MinPlayers &&
-                  confirmedCount <= signup.BroughtGame.MaxPlayers
-        };
-    }
+        Id = signup.Id,
+        MemberId = signup.MemberId,
+        MemberName = signup.Member?.UserName ?? "",
+        IsConfirmed = signup.IsConfirmed,
+        CreatedAt = signup.CreatedAt,
+        BroughtGameId = signup.BroughtGameId,
+        BroughtGameTitle = signup.BroughtGame?.Title,
+        BroughtGameFits = signup.BroughtGame is null
+            ? null
+            : confirmedCount >= signup.BroughtGame.MinPlayers
+                && confirmedCount <= signup.BroughtGame.MaxPlayers,
+    };
 
-    private static SessionDto MapToDto(GameSession session)
+    private static SessionDto MapToDto(GameSession session) => new()
     {
-        return new SessionDto
-        {
-            Id = session.Id,
-            HostId = session.HostId,
-            HostName = session.Host?.UserName ?? "",
-            Title = session.Title,
-            StartsAt = session.StartsAt,
-            Place = session.Place,
-            Capacity = session.Capacity,
-            IsCancelled = session.IsCancelled
-        };
-    }
+        Id = session.Id,
+        HostId = session.HostId,
+        HostName = session.Host?.UserName ?? "",
+        Title = session.Title,
+        StartsAt = session.StartsAt,
+        Place = session.Place,
+        Capacity = session.Capacity,
+        IsCancelled = session.IsCancelled,
+    };
 
     private string? ValidateSession(
         string title,

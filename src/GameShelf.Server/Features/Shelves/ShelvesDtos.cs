@@ -50,13 +50,13 @@ internal static class ShelvesMappings
         shelf.Name,
         shelf.Description,
         shelf.IsPublic,
-        shelf.Records.OrderBy(r => r.Id).Select(r => r.Id).ToList());
+        shelf.Records.OrderBy(record => record.Id).Select(record => record.Id).ToList());
 
     public static ShelfDetailDto ToShelfDetailDto(this Shelf shelf)
     {
         var records = shelf.Records
-            .OrderBy(r => r.Id)
-            .Select(r => r.ToDto())
+            .OrderBy(record => record.Id)
+            .Select(record => record.ToDto())
             .ToList();
 
         return new ShelfDetailDto(
@@ -65,7 +65,7 @@ internal static class ShelvesMappings
             shelf.Name,
             shelf.Description,
             shelf.IsPublic,
-            records.Select(r => r.Id).ToList(),
+            records.Select(record => record.Id).ToList(),
             records);
     }
 }
