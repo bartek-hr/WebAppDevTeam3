@@ -72,7 +72,7 @@ public sealed class CollectionRecordRepository(GameShelfDbContext db) : ICollect
     public async Task DeleteAsync(CollectionRecord record, CancellationToken cancellationToken = default)
     {
         // Clear the links explicitly so the record leaves every shelf in both SQL Server and EF InMemory
-        await db.Entry(record).Collection(r => r.Shelves).LoadAsync(cancellationToken);
+        await db.Entry(record).Collection(item => item.Shelves).LoadAsync(cancellationToken);
         record.Shelves.Clear();
         db.CollectionRecords.Remove(record);
         await db.SaveChangesAsync(cancellationToken);

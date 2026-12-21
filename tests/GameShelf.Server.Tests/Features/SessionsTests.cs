@@ -1175,6 +1175,61 @@ public async Task Increasing_capacity_promotes_waiting_members_in_order()
     }
 
     [Fact]
+    public async Task Multiple_members_can_bring_same_game_and_switch_games()
+    {
+        await using var factory = new TestApiFactory();
+        var scenario = await SeedScenarioAsync(factory, capacity: 4);
+
+        await SeedSignupsAsync(
+            factory,
+            scenario.Session.Id,
+            (HostId, true, new DateTime(2026, 6, 1)),
+            (SecondHostId, true, new DateTime(2026, 6, 2)));
+
+        var firstGameId = await SeedGameAsync(factory, minPlayers: 2, maxPlayers: 4);
+        var secondGameId = await SeedGameAsync(factory, minPlayers: 3, maxPlayers: 5);
+
+        var hostClient = factory.CreateAuthenticatedClient(HostId);
+        var secondClient = factory.CreateAuthenticatedClient(SecondHostId);
+
+        // Host sets the first game
+        var hostFirst = await hostClient.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId = firstGameId });
+        Assert.Equal(HttpStatusCode.OK, hostFirst.StatusCode);
+
+        // Second member selects the same game (must not fail due to duplicate tracked Game)
+        var secondSame = await secondClient.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId = firstGameId });
+        Assert.Equal(HttpStatusCode.OK, secondSame.StatusCode);
+        var secondDto = await secondSame.Content.ReadFromJsonAsync<SignupDto>(JsonOptions);
+        Assert.NotNull(secondDto);
+        Assert.Equal(firstGameId, secondDto.BroughtGameId);
+        Assert.True(secondDto.BroughtGameFits);
+
+        // Host re-selects the same game, then switches to a different game
+        var hostRepeat = await hostClient.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId = firstGameId });
+        Assert.Equal(HttpStatusCode.OK, hostRepeat.StatusCode);
+
+        var hostSwitch = await hostClient.PutAsJsonAsync(
+            $"/api/sessions/{scenario.Session.Id}/signup/game",
+            new { gameId = secondGameId });
+        Assert.Equal(HttpStatusCode.OK, hostSwitch.StatusCode);
+        var switchedDto = await hostSwitch.Content.ReadFromJsonAsync<SignupDto>(JsonOptions);
+        Assert.NotNull(switchedDto);
+        Assert.Equal(secondGameId, switchedDto.BroughtGameId);
+        Assert.False(switchedDto.BroughtGameFits);
+
+        var signups = await GetSignupsAsync(hostClient, scenario.Session.Id);
+        Assert.NotNull(signups);
+        Assert.Equal(secondGameId, signups.Signups.Single(signup => signup.MemberId == HostId).BroughtGameId);
+        Assert.Equal(firstGameId, signups.Signups.Single(signup => signup.MemberId == SecondHostId).BroughtGameId);
+    }
+
+    [Fact]
     public async Task Setting_unknown_game_returns_404()
     {
         await using var factory = new TestApiFactory();

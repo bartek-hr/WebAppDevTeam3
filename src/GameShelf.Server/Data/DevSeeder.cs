@@ -157,15 +157,15 @@ public static class DevSeeder
         IGameRepository gameRepository)
     {
         var existing = (await gameRepository.SearchAsync())
-            .Select(g => (g.Title, g.Publisher, g.ReleaseYear))
+            .Select(game => (game.Title, game.Publisher, game.ReleaseYear))
             .ToHashSet();
 
         await seedRepository.AddRangeAsync(Games
-            .Where(g => !existing.Contains((g.Title, g.Publisher, g.ReleaseYear)))
-            .Select(g => NewGame(g.Title, g.Publisher, g.ReleaseYear, g.Category, g.MinPlayers, g.MaxPlayers, g.PlayingTimeMinutes)));
+            .Where(game => !existing.Contains((game.Title, game.Publisher, game.ReleaseYear)))
+            .Select(game => NewGame(game.Title, game.Publisher, game.ReleaseYear, game.Category, game.MinPlayers, game.MaxPlayers, game.PlayingTimeMinutes)));
 
         return (await gameRepository.SearchAsync())
-            .GroupBy(g => (g.Title, g.Publisher))
+            .GroupBy(game => (game.Title, game.Publisher))
             .ToDictionary(group => group.Key, group => group.First().Id);
     }
 
@@ -344,6 +344,6 @@ public static class DevSeeder
     {
         if (!result.Succeeded)
             throw new InvalidOperationException(
-                $"Demolid '{userName}' kon niet worden aangemaakt: {string.Join(", ", result.Errors.Select(e => e.Description))}");
+                $"Demolid '{userName}' kon niet worden aangemaakt: {string.Join(", ", result.Errors.Select(error => error.Description))}");
     }
 }

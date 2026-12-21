@@ -7,7 +7,7 @@ namespace GameShelf.Server.Features.Wishlist;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class WishlistController(IWishlistService wishlistService) : ControllerBase
+public sealed class WishlistController(IWishlistService wishlistService) : ControllerBase
 {
     // GET: api/wishlist/mine
     [HttpGet("mine")]
@@ -15,7 +15,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
     {
         var userId = User.GetMemberId();
         if (userId is null)
-            return Unauthorized();
+            return Unauthorized(ApiError.ForStatus(StatusCodes.Status401Unauthorized));
 
         return Ok(await wishlistService.GetMyWishlistAsync(userId));
     }
@@ -30,7 +30,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
     public async Task<IActionResult> GetById(int id)
     {
         var result = await wishlistService.GetByIdAsync(id);
-        return result is null ? NotFound() : Ok(result);
+        return result is null ? NotFound(ApiError.ForStatus(StatusCodes.Status404NotFound)) : Ok(result);
     }
 
     // POST: api/wishlist
@@ -39,7 +39,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
     {
         var userId = User.GetMemberId();
         if (userId is null)
-            return Unauthorized();
+            return Unauthorized(ApiError.ForStatus(StatusCodes.Status401Unauthorized));
 
         try
         {
@@ -58,12 +58,12 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
     {
         var userId = User.GetMemberId();
         if (userId is null)
-            return Unauthorized();
+            return Unauthorized(ApiError.ForStatus(StatusCodes.Status401Unauthorized));
 
         try
         {
             var result = await wishlistService.UpdateAsync(id, userId, dto);
-            return result is null ? NotFound() : Ok(result);
+            return result is null ? NotFound(ApiError.ForStatus(StatusCodes.Status404NotFound)) : Ok(result);
         }
         catch (ArgumentException ex)
         {
@@ -81,12 +81,12 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
     {
         var userId = User.GetMemberId();
         if (userId is null)
-            return Unauthorized();
+            return Unauthorized(ApiError.ForStatus(StatusCodes.Status401Unauthorized));
 
         try
         {
             var deleted = await wishlistService.DeleteAsync(id, userId);
-            return deleted ? NoContent() : NotFound();
+            return deleted ? NoContent() : NotFound(ApiError.ForStatus(StatusCodes.Status404NotFound));
         }
         catch (InvalidOperationException ex)
         {
@@ -99,7 +99,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
     public async Task<IActionResult> CanReceiveOffers(int id)
     {
         if (await wishlistService.GetByIdAsync(id) is null)
-            return NotFound();
+            return NotFound(ApiError.ForStatus(StatusCodes.Status404NotFound));
 
         if (!await wishlistService.CanReceiveOffersAsync(id))
             return Conflict(new ApiError("This wishlist item cannot receive offers."));

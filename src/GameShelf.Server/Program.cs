@@ -5,9 +5,9 @@ using GameShelf.Server.Features.Catalogue;
 using GameShelf.Server.Features.Collection;
 using GameShelf.Server.Features.Lending;
 using GameShelf.Server.Features.Members;
+using GameShelf.Server.Features.Sessions;
 using GameShelf.Server.Features.Shelves;
 using GameShelf.Server.Features.Trading;
-using GameShelf.Server.Features.Sessions;
 using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
@@ -39,6 +39,7 @@ builder.Services.AddDbContext<GameShelfDbContext>(options =>
 builder.Services.AddScoped<IBoxRepository, BoxRepository>();
 builder.Services.AddScoped<ICollectionRecordRepository, CollectionRecordRepository>();
 builder.Services.AddScoped<IGameRepository, GameRepository>();
+builder.Services.AddScoped<IGameSessionRepository, GameSessionRepository>();
 builder.Services.AddScoped<ILoanRepository, LoanRepository>();
 builder.Services.AddScoped<ILoanRequestRepository, LoanRequestRepository>();
 builder.Services.AddScoped<IMemberRepository, MemberRepository>();
@@ -47,16 +48,17 @@ builder.Services.AddScoped<ISeedRepository, SeedRepository>();
 builder.Services.AddScoped<IShelfRepository, ShelfRepository>();
 builder.Services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
 
+// Shared services
+builder.Services.AddSingleton(TimeProvider.System);
+
 // Features (register new services from Features/<Domain>/ here)
 builder.Services.AddGameShelfAuth(builder.Configuration);
 builder.Services.AddScoped<ICatalogueService, CatalogueService>();
-builder.Services.AddScoped<IGameSessionRepository, GameSessionRepository>();
-builder.Services.AddScoped<ISessionsService, SessionsService>();
 builder.Services.AddScoped<ICollectionService, CollectionService>();
-builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ILendingService, LendingService>();
-builder.Services.AddScoped<IShelvesService, ShelvesService>();
 builder.Services.AddScoped<IMembersService, MembersService>();
+builder.Services.AddScoped<ISessionsService, SessionsService>();
+builder.Services.AddScoped<IShelvesService, ShelvesService>();
 builder.Services.AddScoped<ITradingService, TradingService>();
 builder.Services.AddScoped<IWishlistService, WishlistService>();
 
