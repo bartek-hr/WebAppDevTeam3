@@ -23,23 +23,52 @@ namespace GameShelf.Server.Tests.Infrastructure;
 internal sealed class HeaderTestAuthHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
-    UrlEncoder encoder)
+    UrlEncoder encoder,
+    IServiceScopeFactory scopeFactory)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "HeaderTest";
     public const string UserIdHeader = "X-Test-UserId";
 
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(UserIdHeader, out var values) ||
             string.IsNullOrWhiteSpace(values.ToString()))
         {
-            return Task.FromResult(AuthenticateResult.NoResult());
+            return AuthenticateResult.NoResult();
         }
 
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, values.ToString())], SchemeName);
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
-        return Task.FromResult(AuthenticateResult.Success(ticket));
+        var userId = values.ToString();
+
+        using var scope = scopeFactory.CreateScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<GameShelfDbContext>();
+
+        var roles = await (
+            from userRole in db.UserRoles
+            join role in db.Roles on userRole.RoleId equals role.Id
+            where userRole.UserId == userId
+            select role.Name
+        ).ToListAsync();
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId)
+        };
+
+        claims.AddRange(
+            roles
+                .Where(role => !string.IsNullOrWhiteSpace(role))
+                .Select(role => new Claim(ClaimTypes.Role, role!))
+        );
+
+        var identity = new ClaimsIdentity(claims, SchemeName);
+
+        var ticket = new AuthenticationTicket(
+            new ClaimsPrincipal(identity),
+            SchemeName);
+
+        return AuthenticateResult.Success(ticket);
     }
 }
 

@@ -7,6 +7,7 @@ using GameShelf.Server.Features.Lending;
 using GameShelf.Server.Features.Members;
 using GameShelf.Server.Features.Shelves;
 using GameShelf.Server.Features.Trading;
+using GameShelf.Server.Features.Sessions;
 using GameShelf.Server.Features.Wishlist;
 using GameShelf.Server.Repositories;
 using GameShelf.Server.Shared;
@@ -49,6 +50,8 @@ builder.Services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
 // Features (register new services from Features/<Domain>/ here)
 builder.Services.AddGameShelfAuth(builder.Configuration);
 builder.Services.AddScoped<ICatalogueService, CatalogueService>();
+builder.Services.AddScoped<IGameSessionRepository, GameSessionRepository>();
+builder.Services.AddScoped<ISessionsService, SessionsService>();
 builder.Services.AddScoped<ICollectionService, CollectionService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ILendingService, LendingService>();
